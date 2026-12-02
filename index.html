@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#101b18">
+    <meta name="description" content="A focused study timer that keeps track of your completed sessions.">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Still">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="icon" href="./icons/timer.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="./icons/timer-180.png">
+    <link rel="stylesheet" href="./styles.css">
+    <title>Still — Study Timer</title>
+    <script src="./app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell" id="app">
+      <header class="topbar">
+        <a class="brand" id="homeLink" href="./" aria-label="Still Study Timer home">
+          <img src="./icons/timer.svg" alt="" width="34" height="34">
+          <span>still<span class="brand-dot">.</span></span>
+        </a>
+        <button class="install-button" id="installButton" type="button" hidden>Install app</button>
+      </header>
+
+      <div class="notice" id="notice" role="status" aria-live="polite" hidden></div>
+
+      <main>
+        <section class="intro" aria-labelledby="pageTitle">
+          <p class="eyebrow">MAKE SPACE FOR WHAT MATTERS</p>
+          <h1 id="pageTitle">One thing at a time.</h1>
+          <p class="intro-copy">Set your intention. We’ll keep the clock.</p>
+        </section>
+
+        <section class="stats" aria-label="Your focus stats">
+          <article class="stat-card">
+            <span class="stat-label">TOTAL FOCUS</span>
+            <strong class="stat-value" id="totalTime">0 min</strong>
+            <span class="stat-caption">time well spent</span>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">SESSIONS</span>
+            <strong class="stat-value" id="totalSessions">0</strong>
+            <span class="stat-caption">completed with care</span>
+          </article>
+        </section>
+
+        <section class="timer-card setup-card" id="setupPanel" aria-labelledby="setupTitle">
+          <div class="card-heading">
+            <div>
+              <p class="eyebrow">YOUR NEXT SESSION</p>
+              <h2 id="setupTitle">Choose your focus time</h2>
+            </div>
+            <span class="spark" aria-hidden="true">✳</span>
+          </div>
+
+          <form id="timerForm">
+            <label class="field-label" for="durationInput">Duration <span>(minutes)</span></label>
+            <div class="duration-control">
+              <button class="step-button" type="button" id="decreaseDuration" aria-label="Decrease duration by one minute">−</button>
+              <input id="durationInput" name="duration" type="number" inputmode="numeric" min="1" step="1" value="25" required aria-describedby="durationHelp">
+              <button class="step-button" type="button" id="increaseDuration" aria-label="Increase duration by one minute">+</button>
+            </div>
+            <p class="field-help" id="durationHelp">Pick a length that feels right. You can make it as long as you like.</p>
+
+            <div class="presets" aria-label="Quick durations">
+              <button class="preset-button" type="button" data-minutes="25">25 min</button>
+              <button class="preset-button" type="button" data-minutes="50">50 min</button>
+              <button class="preset-button" type="button" data-minutes="90">90 min</button>
+            </div>
+
+            <button class="primary-button start-button" type="submit">
+              <span>Start focusing</span>
+              <span aria-hidden="true">↗</span>
+            </button>
+          </form>
+
+          <div class="reminder-setting" id="reminderSetting">
+            <button class="quiet-button reminder-button" id="enableNotificationsButton" type="button">Enable background reminders</button>
+            <p class="reminder-hint">With permission, Still can remind you to return and use the 30-second hold if you switch away.</p>
+          </div>
+          <p class="platform-note">Full screen and the 30-second exit hold apply inside this page. Your browser and device can still close or leave the app at any time.</p>
+        </section>
+
+        <section class="timer-card focus-card" id="focusPanel" aria-labelledby="focusTitle" hidden>
+          <div class="focus-topline">
+            <p class="eyebrow">YOU’RE IN YOUR FOCUS SESSION</p>
+            <span class="live-indicator"><span aria-hidden="true"></span> IN PROGRESS</span>
+          </div>
+          <div class="timer-face" aria-live="off">
+            <p class="focus-label" id="focusTitle">Stay with this moment.</p>
+            <time class="countdown" id="countdown">25:00</time>
+            <p class="timer-caption">remaining</p>
+          </div>
+          <p class="focus-reminder">Every minute you give this, you give it your full attention.</p>
+          <button class="quiet-button return-fullscreen-button" id="returnFullscreenButton" type="button" hidden>Return to fullscreen</button>
+          <button class="quiet-button" id="showExitDialog" type="button">I need to leave</button>
+        </section>
+
+        <section class="timer-card complete-card" id="completePanel" aria-labelledby="completeTitle" hidden>
+          <div class="complete-mark" aria-hidden="true">✓</div>
+          <p class="eyebrow">SESSION COMPLETE</p>
+          <h2 id="completeTitle">You showed up for yourself.</h2>
+          <p id="completeMessage">That time is yours to keep.</p>
+          <button class="primary-button" id="newSessionButton" type="button">
+            <span>Start another session</span>
+            <span aria-hidden="true">↗</span>
+          </button>
+        </section>
+      </main>
+
+      <footer class="footer">
+        <p>Made for a little more focus.</p>
+        <p class="install-hint">Add it to your home screen from your browser menu for the best experience.</p>
+      </footer>
+
+      <dialog class="exit-dialog" id="exitDialog" aria-labelledby="exitTitle" aria-describedby="exitDescription">
+        <div class="dialog-mark" aria-hidden="true">!</div>
+        <p class="eyebrow">A MOMENT TO CHOOSE</p>
+        <h2 id="exitTitle">Your streak will be lost.</h2>
+        <p id="exitDescription">If you leave now, this session won’t count toward your total. Your timer is still running.</p>
+        <button class="secondary-button" id="continueButton" type="button">Stay in my session</button>
+        <button class="hold-button" id="holdExitButton" type="button" aria-describedby="holdHelp">
+          <span class="hold-progress" aria-hidden="true"></span>
+          <span class="hold-content"><span id="holdLabel">Hold to end session</span><strong id="holdCountdown">30s</strong></span>
+        </button>
+        <p class="hold-help" id="holdHelp">Press and keep holding for 30 seconds to end this session. Releasing early resets the hold.</p>
+        <p class="dialog-platform-note">This only controls the in-app exit. It cannot stop your browser or device from closing the app.</p>
+      </dialog>
+    </div>
+  </body>
+</html>
