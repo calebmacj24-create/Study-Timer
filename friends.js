@@ -2,6 +2,7 @@
   const elements = {
     toggle: document.querySelector("#friendsToggleButton"),
     panel: document.querySelector("#friendsPanel"),
+    setupPanel: document.querySelector("#setupPanel"),
     status: document.querySelector("#friendsStatus"),
     signInForm: document.querySelector("#friendsSignInForm"),
     authTitle: document.querySelector("#friendsAuthTitle"),
@@ -51,6 +52,7 @@
   let profile = null;
   let initialization = Promise.resolve();
   let refreshPending = false;
+  let setupWasVisible = false;
   let creatingAccount = false;
   let passwordRecovery = window.location.hash.includes("type=recovery");
   let rememberSession = true;
@@ -519,7 +521,11 @@
 
   elements.toggle.addEventListener("click", () => {
     const opening = elements.panel.hidden;
+    if (opening) {
+      setupWasVisible = !elements.setupPanel.hidden;
+    }
     elements.panel.hidden = !opening;
+    elements.setupPanel.hidden = opening || !setupWasVisible;
     elements.toggle.setAttribute("aria-expanded", String(opening));
     if (opening) {
       void refreshState();
