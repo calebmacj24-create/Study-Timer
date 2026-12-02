@@ -69,6 +69,10 @@
           <form class="friends-form" id="friendsSignInForm" hidden>
             <label class="field-label" for="friendsEmail">Sign in or create an account with email</label>
             <input class="friends-input" id="friendsEmail" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+            <label class="share-setting remember-setting">
+              <input id="friendsRememberMe" type="checkbox">
+              <span><strong>Remember me on this device</strong><small>Stay signed in between visits. Uncheck to sign out when this browser session ends.</small></span>
+            </label>
             <button class="primary-button" type="submit">Send me a sign-in email</button>
             <p class="friends-help">Already have an account? Use the same email address.</p>
             <button class="quiet-button friends-code-toggle" id="friendsShowOtpButton" type="button" hidden>Enter a code instead</button>

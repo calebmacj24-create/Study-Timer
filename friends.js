@@ -5,6 +5,7 @@
     status: document.querySelector("#friendsStatus"),
     signInForm: document.querySelector("#friendsSignInForm"),
     email: document.querySelector("#friendsEmail"),
+    rememberMe: document.querySelector("#friendsRememberMe"),
     showOtpButton: document.querySelector("#friendsShowOtpButton"),
     otpForm: document.querySelector("#friendsOtpForm"),
     otp: document.querySelector("#friendsOtp"),
@@ -26,16 +27,85 @@
   };
   const configuration = window.STILL_FRIENDS_CONFIG || {};
   const hasConfiguration = Boolean(configuration.supabaseUrl && configuration.supabaseAnonKey);
+  const authStoragePrefix = hasConfiguration
+    ? `sb-${new URL(configuration.supabaseUrl).hostname.split(".")[0]}-auth-token`
+    : "";
   let client = null;
   let user = null;
   let profile = null;
   let initialization = Promise.resolve();
   let refreshPending = false;
   let pendingEmail = "";
+  let rememberSession = true;
+  let rememberPreferenceReadFailed = false;
+
+  try {
+    const savedPreference = localStorage.getItem("still-friends-remember-session-v1");
+    if (savedPreference !== null) {
+      rememberSession = savedPreference === "true";
+    }
+  } catch (error) {
+    rememberPreferenceReadFailed = true;
+  }
+
+  elements.rememberMe.checked = rememberSession;
 
   function setStatus(message, kind = "info") {
     elements.status.textContent = message;
     elements.status.dataset.kind = kind;
+  }
+
+  function authStores() {
+    return rememberSession
+      ? { preferred: localStorage, fallback: sessionStorage }
+      : { preferred: sessionStorage, fallback: localStorage };
+  }
+
+  const authStorage = {
+    getItem(key) {
+      const { preferred, fallback } = authStores();
+      const saved = preferred.getItem(key);
+      if (saved !== null) {
+        fallback.removeItem(key);
+        return saved;
+      }
+      const previous = fallback.getItem(key);
+      if (previous !== null) {
+        preferred.setItem(key, previous);
+        fallback.removeItem(key);
+      }
+      return previous;
+    },
+    setItem(key, value) {
+      const { preferred, fallback } = authStores();
+      preferred.setItem(key, value);
+      fallback.removeItem(key);
+    },
+    removeItem(key) {
+      localStorage.removeItem(key);
+      sessionStorage.removeItem(key);
+    },
+  };
+
+  function moveAuthSession() {
+    if (!authStoragePrefix) {
+      return;
+    }
+    const { preferred, fallback } = authStores();
+    const keysToMove = [];
+    for (let index = 0; index < fallback.length; index += 1) {
+      const key = fallback.key(index);
+      if (key && key.startsWith(authStoragePrefix)) {
+        keysToMove.push(key);
+      }
+    }
+    for (const key of keysToMove) {
+      const value = fallback.getItem(key);
+      if (value !== null) {
+        preferred.setItem(key, value);
+        fallback.removeItem(key);
+      }
+    }
   }
 
   function showEmpty(list, message) {
@@ -449,6 +519,22 @@
     setStatus("Enter the numeric code from your latest sign-in email.");
   });
 
+  elements.rememberMe.addEventListener("change", () => {
+    const previousPreference = rememberSession;
+    rememberSession = elements.rememberMe.checked;
+    try {
+      localStorage.setItem("still-friends-remember-session-v1", String(rememberSession));
+      moveAuthSession();
+      setStatus(rememberSession
+        ? "You’ll stay signed in on this device."
+        : "You’ll stay signed in only for this browser session.");
+    } catch (error) {
+      rememberSession = previousPreference;
+      elements.rememberMe.checked = previousPreference;
+      setStatus("The sign-in preference couldn’t be saved in this browser.", "error");
+    }
+  });
+
   elements.otpForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!client || !pendingEmail || !elements.otpForm.reportValidity()) {
@@ -665,7 +751,14 @@
       return;
     }
     try {
-      client = window.supabase.createClient(configuration.supabaseUrl, configuration.supabaseAnonKey);
+      client = window.supabase.createClient(configuration.supabaseUrl, configuration.supabaseAnonKey, {
+        auth: {
+          storage: authStorage,
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true,
+        },
+      });
       const { data, error } = await client.auth.getSession();
       if (error) {
         throw error;
@@ -674,6 +767,9 @@
       client.auth.onAuthStateChange(() => {
         window.setTimeout(() => {
           void refreshState();
+          if (rememberPreferenceReadFailed) {
+            setStatus("The remember-me preference couldn’t be read. Sign-in will use the default setting for this visit.", "error");
+          }
         }, 0);
       });
       void refreshState();
