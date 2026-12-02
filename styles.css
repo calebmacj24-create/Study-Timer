@@ -283,6 +283,19 @@ h1 {
   font-size: 12px;
 }
 
+.friends-auth-links {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.friends-auth-links .quiet-button {
+  padding: 8px 0;
+  border: 0;
+  color: #b7c8b7;
+  font-size: 11px;
+}
+
 .friends-account-row,
 .leaderboard-heading {
   display: flex;
@@ -471,6 +484,139 @@ h1 {
 .leaderboard-score strong {
   color: #e4efd9;
   font-size: 11px;
+}
+
+.friend-leaderboard-item {
+  cursor: pointer;
+  transition: background 150ms ease, border-color 150ms ease;
+}
+
+.friend-leaderboard-item:hover,
+.friend-leaderboard-item:focus-visible {
+  border-color: rgba(198, 232, 164, 0.3);
+  background: rgba(198, 232, 164, 0.06);
+}
+
+.friends-navigation {
+  display: grid;
+  gap: 8px;
+  margin-top: 19px;
+}
+
+.friends-navigation .secondary-button {
+  margin: 0;
+}
+
+.request-approval-button {
+  position: relative;
+}
+
+.request-badge {
+  position: absolute;
+  top: 5px;
+  right: 7px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid #283830;
+  border-radius: 50%;
+  background: #f08e78;
+}
+
+.friends-subview {
+  margin-top: 22px;
+  padding-top: 19px;
+  border-top: 1px solid var(--line);
+}
+
+.friends-subview h3,
+.friends-settings-content > h3 {
+  margin: 13px 0 0;
+  font-size: 14px;
+}
+
+.friends-subview .friends-list {
+  margin-top: 13px;
+}
+
+.friends-back-button {
+  margin-bottom: 12px;
+  padding: 7px 0;
+  border: 0;
+  font-size: 11px;
+}
+
+.subview-list-title {
+  margin-top: 20px !important;
+}
+
+.friends-settings {
+  margin-top: 22px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.friends-settings summary {
+  padding: 15px 0 4px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.friends-settings-content {
+  display: grid;
+  gap: 12px;
+  padding-top: 5px;
+}
+
+.friends-settings-content .friends-account-row {
+  margin: 0;
+}
+
+.friend-dialog {
+  position: relative;
+  width: min(calc(100% - 32px), 360px);
+  padding: 28px;
+  border: 1px solid rgba(224, 239, 218, 0.15);
+  border-radius: 20px;
+  color: var(--text);
+  background: #1b2923;
+  box-shadow: 0 25px 100px rgba(0, 0, 0, 0.55);
+}
+
+.friend-dialog::backdrop {
+  background: rgba(5, 10, 8, 0.76);
+  backdrop-filter: blur(7px);
+}
+
+.friend-dialog .eyebrow {
+  margin: 0 0 8px;
+}
+
+.friend-dialog h2 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.friend-dialog > p:not(.eyebrow) {
+  margin: 5px 0 19px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.friend-dialog-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 4px 10px;
+  font-size: 20px;
+}
+
+.friend-dialog-actions {
+  display: grid;
+  gap: 8px;
+}
+
+.friend-dialog-actions .quiet-button {
+  width: 100%;
 }
 
 .timer-card {

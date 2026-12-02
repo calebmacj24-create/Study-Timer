@@ -4,11 +4,15 @@
     panel: document.querySelector("#friendsPanel"),
     status: document.querySelector("#friendsStatus"),
     signInForm: document.querySelector("#friendsSignInForm"),
+    authTitle: document.querySelector("#friendsAuthTitle"),
+    authSubmit: document.querySelector("#friendsAuthSubmit"),
+    authModeButton: document.querySelector("#friendsAuthModeButton"),
+    passwordResetButton: document.querySelector("#friendsPasswordResetButton"),
     email: document.querySelector("#friendsEmail"),
+    password: document.querySelector("#friendsPassword"),
     rememberMe: document.querySelector("#friendsRememberMe"),
-    showOtpButton: document.querySelector("#friendsShowOtpButton"),
-    otpForm: document.querySelector("#friendsOtpForm"),
-    otp: document.querySelector("#friendsOtp"),
+    passwordUpdateForm: document.querySelector("#friendsPasswordUpdateForm"),
+    newPassword: document.querySelector("#friendsNewPassword"),
     profileForm: document.querySelector("#friendsProfileForm"),
     displayName: document.querySelector("#friendsDisplayName"),
     username: document.querySelector("#friendsUsername"),
@@ -20,10 +24,22 @@
     targetUsername: document.querySelector("#friendsTargetUsername"),
     incoming: document.querySelector("#friendsIncomingList"),
     outgoing: document.querySelector("#friendsOutgoingList"),
-    friends: document.querySelector("#friendsList"),
     blocked: document.querySelector("#friendsBlockedList"),
     leaderboard: document.querySelector("#friendsLeaderboard"),
+    leaderboardSection: document.querySelector(".leaderboard"),
+    navigation: document.querySelector(".friends-navigation"),
     refreshButton: document.querySelector("#friendsRefreshButton"),
+    openRequestButton: document.querySelector("#friendsOpenRequestButton"),
+    openIncomingButton: document.querySelector("#friendsOpenIncomingButton"),
+    requestBadge: document.querySelector("#friendsRequestBadge"),
+    requestView: document.querySelector("#friendsRequestView"),
+    incomingView: document.querySelector("#friendsIncomingView"),
+    friendDialog: document.querySelector("#friendDialog"),
+    friendDialogTitle: document.querySelector("#friendDialogTitle"),
+    friendDialogUsername: document.querySelector("#friendDialogUsername"),
+    friendDialogClose: document.querySelector("#friendDialogClose"),
+    friendRemoveButton: document.querySelector("#friendRemoveButton"),
+    friendBlockButton: document.querySelector("#friendBlockButton"),
   };
   const configuration = window.STILL_FRIENDS_CONFIG || {};
   const hasConfiguration = Boolean(configuration.supabaseUrl && configuration.supabaseAnonKey);
@@ -35,7 +51,8 @@
   let profile = null;
   let initialization = Promise.resolve();
   let refreshPending = false;
-  let pendingEmail = "";
+  let creatingAccount = false;
+  let passwordRecovery = window.location.hash.includes("type=recovery");
   let rememberSession = true;
   let rememberPreferenceReadFailed = false;
 
@@ -115,6 +132,27 @@
     list.replaceChildren(item);
   }
 
+  function showFriendsSubview(view) {
+    const showRequest = view === "request";
+    const showIncoming = view === "incoming";
+    elements.openRequestButton.setAttribute("aria-expanded", String(showRequest));
+    elements.openIncomingButton.setAttribute("aria-expanded", String(showIncoming));
+    elements.leaderboardSection.hidden = showRequest || showIncoming;
+    elements.navigation.hidden = showRequest || showIncoming;
+    elements.requestView.hidden = !showRequest;
+    elements.incomingView.hidden = !showIncoming;
+  }
+
+  function openFriendDetails(item) {
+    elements.friendDialogTitle.textContent = item.dataset.displayName;
+    elements.friendDialogUsername.textContent = `@${item.dataset.username}`;
+    elements.friendRemoveButton.dataset.action = "remove";
+    elements.friendRemoveButton.dataset.id = item.dataset.friendshipId;
+    elements.friendBlockButton.dataset.action = "block";
+    elements.friendBlockButton.dataset.id = item.dataset.friendUserId;
+    elements.friendDialog.showModal();
+  }
+
   function createAction(label, action, id) {
     const button = document.createElement("button");
     button.type = "button";
@@ -148,23 +186,21 @@
 
   function showSignedOut(canSignIn = true) {
     elements.signInForm.hidden = true;
-    elements.showOtpButton.hidden = true;
-    elements.otpForm.hidden = true;
+    elements.passwordUpdateForm.hidden = true;
     elements.profileForm.hidden = true;
     elements.account.hidden = true;
     elements.signInForm.hidden = !canSignIn;
-    if (canSignIn) {
-      pendingEmail = "";
-      elements.otp.value = "";
-    }
   }
 
   function clearDashboard() {
+    showFriendsSubview("");
     showEmpty(elements.incoming, "No incoming requests.");
     showEmpty(elements.outgoing, "No sent requests.");
-    showEmpty(elements.friends, "Add friends by username to connect.");
     showEmpty(elements.blocked, "No blocked users.");
     showEmpty(elements.leaderboard, "Your friends leaderboard will appear here.");
+    elements.requestBadge.hidden = true;
+    elements.requestView.hidden = true;
+    elements.incomingView.hidden = true;
   }
 
   async function loadDashboard() {
@@ -218,7 +254,11 @@
       );
       const accepted = (relationships || []).filter((relationship) => relationship.status === "accepted");
 
-      showEmpty(elements.incoming, "No incoming requests.");
+      elements.requestBadge.hidden = incoming.length === 0;
+      elements.openIncomingButton.setAttribute("aria-label", incoming.length
+        ? `Approve friend requests, ${incoming.length} pending`
+        : "Approve friend requests");
+      showEmpty(elements.incoming, "No friend requests right now.");
       for (const request of incoming) {
         const person = peopleById.get(request.requester_id);
         if (person) {
@@ -228,7 +268,6 @@
           createFriendItem(elements.incoming, person, "", [
             { label: "Accept", name: "accept", id: request.id },
             { label: "Decline", name: "remove", id: request.id },
-            { label: "Block", name: "block" },
           ]);
         }
       }
@@ -242,24 +281,14 @@
           }
           createFriendItem(elements.outgoing, person, "waiting for approval", [
             { label: "Cancel", name: "remove", id: request.id },
-            { label: "Block", name: "block" },
           ]);
         }
       }
 
-      showEmpty(elements.friends, "Add friends by username to connect.");
+      const friendshipsByUserId = new Map();
       for (const friendship of accepted) {
         const friendId = friendship.requester_id === user.id ? friendship.recipient_id : friendship.requester_id;
-        const person = peopleById.get(friendId);
-        if (person) {
-          if (elements.friends.querySelector(".empty-list")) {
-            elements.friends.replaceChildren();
-          }
-          createFriendItem(elements.friends, person, person.share_stats ? "" : "stats private · sharing is off", [
-            { label: "Remove", name: "remove", id: friendship.id },
-            { label: "Block", name: "block" },
-          ]);
-        }
+        friendshipsByUserId.set(friendId, friendship.id);
       }
 
       showEmpty(elements.blocked, "No blocked users.");
@@ -275,8 +304,8 @@
         }
       }
 
-      await loadLeaderboard(accepted, peopleById);
-      setStatus(`Signed in as @${profile.username}. Friend requests need approval, and stats are shared only when you opt in.`);
+      await loadLeaderboard(accepted, peopleById, friendshipsByUserId);
+      setStatus(`Signed in as @${profile.username}.`);
     } catch (error) {
       setStatus(error.message || "Friends data could not be loaded. Try refreshing.", "error");
     } finally {
@@ -299,7 +328,7 @@
     return remainingHours ? `${days} days ${remainingHours} hr` : `${days} days`;
   }
 
-  async function loadLeaderboard(accepted, peopleById) {
+  async function loadLeaderboard(accepted, peopleById, friendshipsByUserId) {
     const { data, error } = await client.rpc("get_friends_leaderboard");
     if (error) {
       throw error;
@@ -357,6 +386,16 @@
       }
       score.append(total, detail);
       item.append(rank, identity, score);
+      if (entry.user_id !== user.id) {
+        item.classList.add("friend-leaderboard-item");
+        item.tabIndex = 0;
+        item.setAttribute("role", "button");
+        item.setAttribute("aria-label", `View ${entry.display_name}'s friend options`);
+        item.dataset.friendUserId = entry.user_id;
+        item.dataset.friendshipId = friendshipsByUserId.get(entry.user_id) || "";
+        item.dataset.displayName = entry.display_name;
+        item.dataset.username = entry.username;
+      }
       elements.leaderboard.append(item);
     }
   }
@@ -381,10 +420,18 @@
         throw error;
       }
       user = data.session ? data.session.user : null;
+      if (passwordRecovery) {
+        elements.signInForm.hidden = true;
+        elements.profileForm.hidden = true;
+        elements.account.hidden = true;
+        elements.passwordUpdateForm.hidden = false;
+        setStatus("Choose a new password for your account.");
+        return;
+      }
       if (!user) {
         profile = null;
         showSignedOut();
-        setStatus("Sign in to your existing account or create one with a private email link.");
+        setStatus("Sign in with your email and password, or create an account. Use Forgot password to set a password for an existing account.");
         clearDashboard();
         return;
       }
@@ -399,7 +446,7 @@
       }
       profile = savedProfile;
       elements.signInForm.hidden = true;
-      elements.otpForm.hidden = true;
+      elements.passwordUpdateForm.hidden = true;
       elements.account.hidden = true;
       elements.profileForm.hidden = Boolean(profile);
       if (!profile) {
@@ -445,7 +492,7 @@
         if (error) {
           throw error;
         }
-        setStatus("Friend or request removed.");
+        setStatus("Friend request or friendship removed.");
       } else if (action === "block") {
         const { error } = await client.rpc("block_user", { target_user: id });
         if (error) {
@@ -458,6 +505,9 @@
           throw error;
         }
         setStatus("User unblocked. They will need a new friend request to reconnect.");
+      }
+      if (action === "remove" || action === "block") {
+        elements.friendDialog.close();
       }
       await loadDashboard();
     } catch (error) {
@@ -476,47 +526,82 @@
     }
   });
 
+  elements.authModeButton.addEventListener("click", () => {
+    creatingAccount = !creatingAccount;
+    elements.authTitle.textContent = creatingAccount ? "Create your account" : "Sign in to Still. Friends";
+    elements.authSubmit.textContent = creatingAccount ? "Create account" : "Sign in";
+    elements.password.autocomplete = creatingAccount ? "new-password" : "current-password";
+    elements.authModeButton.textContent = creatingAccount ? "Already have an account? Sign in" : "Create an account";
+    elements.passwordResetButton.hidden = creatingAccount;
+  });
+
   elements.signInForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!client || !elements.signInForm.reportValidity()) {
       return;
     }
-    const button = elements.signInForm.querySelector('button[type="submit"]');
-    button.disabled = true;
-    pendingEmail = elements.email.value.trim();
+    elements.authSubmit.disabled = true;
+    const email = elements.email.value.trim();
+    try {
+      if (creatingAccount) {
+        const redirect = new URL(window.location.href);
+        redirect.search = "";
+        redirect.hash = "";
+        const { data, error } = await client.auth.signUp({
+          email,
+          password: elements.password.value,
+          options: { emailRedirectTo: redirect.toString() },
+        });
+        if (error) {
+          throw error;
+        }
+        if (!data.session) {
+          setStatus("Account created. Check your email to confirm your address, then sign in with your password.");
+        } else {
+          setStatus("Account created. Finish setting up your Still. Friends profile.");
+          await refreshState();
+        }
+      } else {
+        const { error } = await client.auth.signInWithPassword({
+          email,
+          password: elements.password.value,
+        });
+        if (error) {
+          throw error;
+        }
+        elements.password.value = "";
+        setStatus("Signed in. Loading your Still. Friends profile…");
+        await refreshState();
+      }
+    } catch (error) {
+      setStatus(error.message || (creatingAccount ? "The account could not be created." : "Sign-in failed."), "error");
+    } finally {
+      elements.authSubmit.disabled = false;
+    }
+  });
+
+  elements.passwordResetButton.addEventListener("click", async () => {
+    if (!client || !elements.email.value.trim() || !elements.email.validity.valid) {
+      elements.email.reportValidity();
+      return;
+    }
+    elements.passwordResetButton.disabled = true;
     try {
       const redirect = new URL(window.location.href);
       redirect.search = "";
       redirect.hash = "";
-      const { error } = await client.auth.signInWithOtp({
-        email: pendingEmail,
-        options: { emailRedirectTo: redirect.toString() },
+      const { error } = await client.auth.resetPasswordForEmail(elements.email.value.trim(), {
+        redirectTo: redirect.toString(),
       });
       if (error) {
         throw error;
       }
-      elements.showOtpButton.hidden = false;
-      setStatus("Email sent. Open the sign-in link in your email. If it contains a numeric code, choose “Enter a code instead.”");
+      setStatus("If that email has an account, a password reset link is on its way.");
     } catch (error) {
-      const errorText = `${error.message || ""} ${error.code || ""}`.toLowerCase();
-      if (error.status === 429 || errorText.includes("rate limit") || errorText.includes("rate_limit")) {
-        elements.showOtpButton.hidden = false;
-        setStatus("Too many sign-in emails were requested recently. Wait a little before trying again, and check your inbox and spam folder for the latest email.", "error");
-      } else {
-        setStatus(error.message || "The sign-in email could not be sent.", "error");
-      }
+      setStatus(error.message || "A password reset link could not be sent.", "error");
     } finally {
-      button.disabled = false;
+      elements.passwordResetButton.disabled = false;
     }
-  });
-
-  elements.showOtpButton.addEventListener("click", () => {
-    if (!pendingEmail) {
-      return;
-    }
-    elements.otpForm.hidden = false;
-    elements.otp.focus();
-    setStatus("Enter the numeric code from your latest sign-in email.");
   });
 
   elements.rememberMe.addEventListener("change", () => {
@@ -535,28 +620,27 @@
     }
   });
 
-  elements.otpForm.addEventListener("submit", async (event) => {
+  elements.passwordUpdateForm.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (!client || !pendingEmail || !elements.otpForm.reportValidity()) {
+    if (!client || !elements.passwordUpdateForm.reportValidity()) {
       return;
     }
-    const button = elements.otpForm.querySelector('button[type="submit"]');
+    const button = elements.passwordUpdateForm.querySelector('button[type="submit"]');
     button.disabled = true;
     try {
-      const { error } = await client.auth.verifyOtp({
-        email: pendingEmail,
-        token: elements.otp.value.trim(),
-        type: "email",
-      });
+      const { error } = await client.auth.updateUser({ password: elements.newPassword.value });
       if (error) {
         throw error;
       }
-      pendingEmail = "";
-      elements.otp.value = "";
-      setStatus("Signed in. Loading your Still. Friends profile…");
+      passwordRecovery = false;
+      elements.newPassword.value = "";
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.hash = "";
+      window.history.replaceState({}, "", cleanUrl);
+      setStatus("Password updated. You’re signed in.");
       await refreshState();
     } catch (error) {
-      setStatus(error.message || "That code could not be verified. Request a fresh sign-in email and try again.", "error");
+      setStatus(error.message || "Your password could not be updated.", "error");
     } finally {
       button.disabled = false;
     }
@@ -669,6 +753,43 @@
     void refreshState();
   });
 
+  elements.openRequestButton.addEventListener("click", () => {
+    showFriendsSubview("request");
+    elements.targetUsername.focus();
+  });
+
+  elements.openIncomingButton.addEventListener("click", () => {
+    showFriendsSubview("incoming");
+    void loadDashboard();
+  });
+
+  elements.panel.addEventListener("click", (event) => {
+    if (event.target.closest("[data-return-dashboard]")) {
+      showFriendsSubview("");
+      return;
+    }
+    const friend = event.target.closest(".friend-leaderboard-item");
+    if (friend && elements.panel.contains(friend)) {
+      openFriendDetails(friend);
+    }
+  });
+
+  elements.panel.addEventListener("keydown", (event) => {
+    const friend = event.target.closest(".friend-leaderboard-item");
+    if (friend && (event.key === "Enter" || event.key === " ")) {
+      event.preventDefault();
+      openFriendDetails(friend);
+    }
+  });
+
+  elements.friendDialogClose.addEventListener("click", () => elements.friendDialog.close());
+  elements.friendRemoveButton.addEventListener("click", () => {
+    void runAction(elements.friendRemoveButton);
+  });
+  elements.friendBlockButton.addEventListener("click", () => {
+    void runAction(elements.friendBlockButton);
+  });
+
   window.setInterval(() => {
     if (!elements.panel.hidden && !document.hidden && user && profile) {
       void loadDashboard();
@@ -764,8 +885,11 @@
         throw error;
       }
       user = data.session ? data.session.user : null;
-      client.auth.onAuthStateChange(() => {
+      client.auth.onAuthStateChange((event) => {
         window.setTimeout(() => {
+          if (event === "PASSWORD_RECOVERY") {
+            passwordRecovery = true;
+          }
           void refreshState();
           if (rememberPreferenceReadFailed) {
             setStatus("The remember-me preference couldn’t be read. Sign-in will use the default setting for this visit.", "error");
