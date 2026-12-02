@@ -1,4 +1,4 @@
-const CACHE_NAME = "still-study-timer-v6";
+const CACHE_NAME = "still-study-timer-v7";
 const APP_SHELL = [
   "./",
   "./index.html",

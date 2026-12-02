@@ -35,6 +35,7 @@ let holdStartedAt = 0;
 let deferredInstallPrompt = null;
 let noticeTimeout = null;
 let pageWasHiddenDuringSession = false;
+let cancellationNoticePending = false;
 let historyGuardedSessionStart = null;
 let stats = readStats();
 let activeSession = readActiveSession();
@@ -273,6 +274,28 @@ function endSession() {
   leaveFullscreen();
 }
 
+function cancelActiveSession() {
+  if (!activeSession) {
+    return false;
+  }
+  try {
+    localStorage.setItem(STORAGE_KEYS.cancelledSession, String(Date.now()));
+  } catch (error) {
+    showNotice("The app couldn’t save the session cancellation.");
+  }
+  activeSession = null;
+  cancellationNoticePending = true;
+  saveActiveSession();
+  window.clearInterval(tickInterval);
+  stopHold();
+  if (elements.exitDialog.open) {
+    elements.exitDialog.close();
+  }
+  showPanel("setup");
+  notifyOfCancelledSession();
+  return true;
+}
+
 function leaveFullscreen() {
   if (document.fullscreenElement && typeof document.exitFullscreen === "function") {
     document.exitFullscreen().catch(() => {
@@ -287,21 +310,6 @@ function showExitDialog() {
   }
   elements.exitDialog.showModal();
   elements.continueButton.focus();
-}
-
-function notifyOfActiveSession() {
-  if (!activeSession || !("Notification" in window) || Notification.permission !== "granted" || !("serviceWorker" in navigator)) {
-    return;
-  }
-  navigator.serviceWorker.ready.then((registration) =>
-    registration.showNotification("Still — focus session active", {
-      body: "Return to Still and hold “Hold to end session” for 30 seconds to end. Leaving through browser or device controls can bypass the hold.",
-      icon: "./icons/timer-192.png",
-      tag: FOCUS_NOTIFICATION_TAG,
-    }),
-  ).catch(() => {
-    showNotice("The background reminder couldn’t be shown. Return to Still to access the 30-second hold.");
-  });
 }
 
 function notifyOfCancelledSession() {
@@ -461,35 +469,26 @@ document.addEventListener("visibilitychange", () => {
     resetHold();
     if (activeSession) {
       pageWasHiddenDuringSession = true;
-      notifyOfActiveSession();
+      cancelActiveSession();
     }
   } else {
-    refreshCountdown();
     clearFocusNotification();
-    if (activeSession && pageWasHiddenDuringSession) {
+    if (pageWasHiddenDuringSession) {
       pageWasHiddenDuringSession = false;
-      showExitDialog();
+      if (cancellationNoticePending) {
+        cancellationNoticePending = false;
+        if (!consumeCancellationNotice()) {
+          showNotice("Your focus session was cancelled when you left the app. It wasn’t counted in your stats.");
+        }
+      }
+    } else {
+      refreshCountdown();
     }
   }
 });
 
 window.addEventListener("pagehide", () => {
-  if (activeSession) {
-    try {
-      localStorage.setItem(STORAGE_KEYS.cancelledSession, String(Date.now()));
-    } catch (error) {
-      showNotice("The app couldn’t save the session cancellation before closing.");
-    }
-    activeSession = null;
-    saveActiveSession();
-    window.clearInterval(tickInterval);
-    stopHold();
-    if (elements.exitDialog.open) {
-      elements.exitDialog.close();
-    }
-    showPanel("setup");
-    notifyOfCancelledSession();
-  }
+  cancelActiveSession();
 });
 
 elements.enableNotificationsButton.addEventListener("click", async () => {
@@ -497,9 +496,9 @@ elements.enableNotificationsButton.addEventListener("click", async () => {
     const permission = await Notification.requestPermission();
     updateReminderButton();
     if (permission === "granted") {
-      showNotice("Background reminders are enabled. If you switch away during a session, the reminder explains how to return to the 30-second hold.");
+      showNotice("Background notifications are enabled. Still will try to tell you when leaving cancels a session.");
     } else {
-      showNotice("Notifications weren’t enabled. Still will show the 30-second hold when you return to an active session.");
+      showNotice("Notifications weren’t enabled. Leaving Still will still cancel an active session.");
     }
   } catch (error) {
     showNotice("Notification permission couldn’t be requested. You can still use the in-app 30-second hold.");
