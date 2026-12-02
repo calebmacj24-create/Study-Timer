@@ -1,4 +1,4 @@
-const CACHE_NAME = "still-study-timer-v7";
+const CACHE_NAME = "still-study-timer-v8";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -30,18 +30,30 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) {
-        return cached;
-      }
-      return fetch(event.request).then((response) => {
-        if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+    fetch(event.request)
+      .then((response) => {
+        if (!response.ok) {
+          return response;
         }
-        return response;
-      });
-    }),
+        return caches.open(CACHE_NAME)
+          .then((cache) => cache.put(event.request, response.clone()))
+          .then(() => response)
+          .catch((error) => {
+            console.error("Could not cache network response", error);
+            return response;
+          });
+      })
+      .catch((networkError) =>
+        caches.match(event.request).then((cached) => {
+          if (cached) {
+            return cached;
+          }
+          if (event.request.mode === "navigate") {
+            return caches.match("./index.html").then((offlinePage) => offlinePage || Promise.reject(networkError));
+          }
+          return Promise.reject(networkError);
+        }),
+      ),
   );
 });
 
