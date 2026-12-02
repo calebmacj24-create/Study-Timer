@@ -68,7 +68,7 @@
       const actionGroup = document.createElement("span");
       actionGroup.className = "friend-actions";
       for (const action of actions) {
-        actionGroup.append(createAction(action.label, action.name, person.id));
+        actionGroup.append(createAction(action.label, action.name, action.id || person.id));
       }
       item.append(actionGroup);
     }
@@ -154,8 +154,8 @@
             elements.incoming.replaceChildren();
           }
           createFriendItem(elements.incoming, person, "", [
-            { label: "Accept", name: "accept" },
-            { label: "Decline", name: "remove" },
+            { label: "Accept", name: "accept", id: request.id },
+            { label: "Decline", name: "remove", id: request.id },
             { label: "Block", name: "block" },
           ]);
         }
@@ -169,7 +169,7 @@
             elements.outgoing.replaceChildren();
           }
           createFriendItem(elements.outgoing, person, "waiting for approval", [
-            { label: "Cancel", name: "remove" },
+            { label: "Cancel", name: "remove", id: request.id },
             { label: "Block", name: "block" },
           ]);
         }
@@ -184,7 +184,7 @@
             elements.friends.replaceChildren();
           }
           createFriendItem(elements.friends, person, person.share_stats ? "" : "stats private · sharing is off", [
-            { label: "Remove", name: "remove" },
+            { label: "Remove", name: "remove", id: friendship.id },
             { label: "Block", name: "block" },
           ]);
         }
@@ -411,23 +411,30 @@
     }
     const button = elements.signInForm.querySelector('button[type="submit"]');
     button.disabled = true;
+    pendingEmail = elements.email.value.trim();
     try {
       const redirect = new URL(window.location.href);
       redirect.search = "";
       redirect.hash = "";
       const { error } = await client.auth.signInWithOtp({
-        email: elements.email.value.trim(),
+        email: pendingEmail,
         options: { emailRedirectTo: redirect.toString() },
       });
       if (error) {
         throw error;
       }
-      pendingEmail = elements.email.value.trim();
       elements.otpForm.hidden = false;
       elements.otp.focus();
       setStatus("Email sent. Open its link to sign in, or enter its one-time code here to finish sign-in in this app.");
     } catch (error) {
-      setStatus(error.message || "The sign-in email could not be sent.", "error");
+      const errorText = `${error.message || ""} ${error.code || ""}`.toLowerCase();
+      if (error.status === 429 || errorText.includes("rate limit") || errorText.includes("rate_limit")) {
+        elements.otpForm.hidden = false;
+        elements.otp.focus();
+        setStatus("Sign-in email temporarily rate-limited. Wait before requesting another. If you already received the latest email, enter its code here; otherwise check your inbox and spam folder. If this keeps happening, configure custom SMTP or adjust the email limit in Supabase.", "error");
+      } else {
+        setStatus(error.message || "The sign-in email could not be sent.", "error");
+      }
     } finally {
       button.disabled = false;
     }
