@@ -10,11 +10,14 @@ const elements = {
   notice: document.querySelector("#notice"),
   totalTime: document.querySelector("#totalTime"),
   totalSessions: document.querySelector("#totalSessions"),
+  focusScore: document.querySelector("#focusScore"),
   setupPanel: document.querySelector("#setupPanel"),
   focusPanel: document.querySelector("#focusPanel"),
   completePanel: document.querySelector("#completePanel"),
   durationInput: document.querySelector("#durationInput"),
   timerForm: document.querySelector("#timerForm"),
+  startButton: document.querySelector("#timerForm .start-button"),
+  friendsToggleButton: document.querySelector("#friendsToggleButton"),
   countdown: document.querySelector("#countdown"),
   exitDialog: document.querySelector("#exitDialog"),
   continueButton: document.querySelector("#continueButton"),
@@ -37,6 +40,9 @@ let noticeTimeout = null;
 let pageWasHiddenDuringSession = false;
 let cancellationNoticePending = false;
 let historyGuardedSessionStart = null;
+let statsNeedMigration = false;
+let sessionStartInProgress = false;
+let sessionStartInterrupted = false;
 let stats = readStats();
 let activeSession = readActiveSession();
 
@@ -66,14 +72,20 @@ function readStats() {
     Number.isSafeInteger(saved.totalSeconds) &&
     saved.totalSeconds >= 0 &&
     Number.isSafeInteger(saved.sessions) &&
-    saved.sessions >= 0
+    saved.sessions >= 0 &&
+    (saved.attemptedSeconds === undefined ||
+      (Number.isSafeInteger(saved.attemptedSeconds) && saved.attemptedSeconds >= saved.totalSeconds))
   ) {
+    if (saved.attemptedSeconds === undefined) {
+      statsNeedMigration = true;
+      return { ...saved, attemptedSeconds: saved.totalSeconds };
+    }
     return saved;
   }
   if (saved !== null) {
     showNotice("Saved focus stats were invalid, so the app started with empty stats.");
   }
-  return { totalSeconds: 0, sessions: 0 };
+  return { totalSeconds: 0, sessions: 0, attemptedSeconds: 0 };
 }
 
 function readActiveSession() {
@@ -146,6 +158,9 @@ function formatTotalTime(totalSeconds) {
 function updateStats() {
   elements.totalTime.textContent = formatTotalTime(stats.totalSeconds);
   elements.totalSessions.textContent = stats.sessions.toLocaleString();
+  elements.focusScore.textContent = stats.attemptedSeconds === 0
+    ? "—"
+    : `${Math.round((stats.totalSeconds / stats.attemptedSeconds) * 100)}%`;
 }
 
 function showPanel(panel) {
@@ -206,23 +221,64 @@ function requestFullscreen() {
   });
 }
 
-function beginSession(durationMinutes) {
+async function beginSession(durationMinutes) {
   const now = Date.now();
   const durationMs = durationMinutes * 60_000;
-  if (!Number.isSafeInteger(durationMinutes) || durationMinutes < 1 || !Number.isSafeInteger(durationMs) || now + durationMs > 8.64e15) {
+  const durationSeconds = durationMinutes * 60;
+  if (
+    !Number.isSafeInteger(durationMinutes) ||
+    durationMinutes < 1 ||
+    !Number.isSafeInteger(durationMs) ||
+    !Number.isSafeInteger(durationSeconds) ||
+    !Number.isSafeInteger(stats.attemptedSeconds + durationSeconds) ||
+    now + durationMs > 8.64e15
+  ) {
     showNotice("Enter a whole number of minutes within the supported timer range.");
     return;
   }
-  activeSession = {
-    startedAt: now,
-    deadline: now + durationMs,
-    durationSeconds: durationMinutes * 60,
-  };
-  guardBackNavigation();
-  saveActiveSession();
-  showPanel("focus");
-  startTicking();
-  requestFullscreen();
+  if (sessionStartInProgress) {
+    return;
+  }
+  sessionStartInProgress = true;
+  sessionStartInterrupted = false;
+  elements.startButton.disabled = true;
+  stats.attemptedSeconds += durationSeconds;
+  storeJson(STORAGE_KEYS.stats, stats);
+  updateStats();
+  try {
+    let remoteSessionId = null;
+    if (window.stillFriends) {
+      try {
+        remoteSessionId = await window.stillFriends.startSession(durationSeconds);
+      } catch (error) {
+        showNotice("Still. Friends couldn’t sync this session. The timer will still run, but this session won’t appear in the friends leaderboard.");
+      }
+    }
+    if (document.hidden || sessionStartInterrupted) {
+      if (remoteSessionId && window.stillFriends) {
+        window.stillFriends.cancelSession(remoteSessionId).catch(() => {
+          showNotice("Still. Friends couldn’t cancel the session after the app left the foreground.");
+        });
+      }
+      showNotice("The timer wasn’t started because Still is no longer in the foreground.");
+      return;
+    }
+    activeSession = {
+      startedAt: Date.now(),
+      deadline: Date.now() + durationMs,
+      durationSeconds,
+      remoteSessionId,
+    };
+    guardBackNavigation();
+    saveActiveSession();
+    showPanel("focus");
+    startTicking();
+    requestFullscreen();
+  } finally {
+    sessionStartInProgress = false;
+    sessionStartInterrupted = false;
+    elements.startButton.disabled = false;
+  }
 }
 
 function guardBackNavigation(force = false) {
@@ -242,9 +298,11 @@ function completeSession() {
     return;
   }
   const completedSeconds = activeSession.durationSeconds;
+  const remoteSessionId = activeSession.remoteSessionId;
   stats = {
     totalSeconds: stats.totalSeconds + completedSeconds,
     sessions: stats.sessions + 1,
+    attemptedSeconds: stats.attemptedSeconds,
   };
   storeJson(STORAGE_KEYS.stats, stats);
   activeSession = null;
@@ -256,12 +314,23 @@ function completeSession() {
   }
   updateStats();
   clearFocusNotification();
+  if (remoteSessionId && window.stillFriends) {
+    window.stillFriends.completeSession(remoteSessionId).catch(() => {
+      showNotice("Your session completed locally, but it couldn’t sync to Still. Friends.");
+    });
+  }
   elements.completeMessage.textContent = `You focused for ${formatTotalTime(completedSeconds)}.`;
   showPanel("complete");
   leaveFullscreen();
 }
 
 function endSession() {
+  const remoteSessionId = activeSession && activeSession.remoteSessionId;
+  if (remoteSessionId && window.stillFriends) {
+    window.stillFriends.cancelSession(remoteSessionId).catch(() => {
+      showNotice("Your session ended locally, but its cancellation couldn’t sync to Still. Friends.");
+    });
+  }
   activeSession = null;
   saveActiveSession();
   window.clearInterval(tickInterval);
@@ -282,6 +351,11 @@ function cancelActiveSession() {
     localStorage.setItem(STORAGE_KEYS.cancelledSession, String(Date.now()));
   } catch (error) {
     showNotice("The app couldn’t save the session cancellation.");
+  }
+  if (activeSession.remoteSessionId && window.stillFriends) {
+    window.stillFriends.cancelSession(activeSession.remoteSessionId).catch(() => {
+      showNotice("Your session was cancelled locally, but its cancellation couldn’t sync to Still. Friends.");
+    });
   }
   activeSession = null;
   cancellationNoticePending = true;
@@ -392,7 +466,7 @@ elements.timerForm.addEventListener("submit", (event) => {
   if (!elements.timerForm.reportValidity()) {
     return;
   }
-  beginSession(Number(elements.durationInput.value));
+  void beginSession(Number(elements.durationInput.value));
 });
 
 document.querySelector("#decreaseDuration").addEventListener("click", () => {
@@ -419,6 +493,17 @@ elements.homeLink.addEventListener("click", (event) => {
   }
 });
 elements.returnFullscreenButton.addEventListener("click", requestFullscreen);
+window.addEventListener("stillfriendssharingchange", (event) => {
+  if (event.detail.enabled || !activeSession || !activeSession.remoteSessionId) {
+    return;
+  }
+  const remoteSessionId = activeSession.remoteSessionId;
+  activeSession.remoteSessionId = null;
+  saveActiveSession();
+  window.stillFriends.cancelSession(remoteSessionId).catch(() => {
+    showNotice("Your timer continues locally, but the private session status couldn’t sync to Still. Friends.");
+  });
+});
 elements.continueButton.addEventListener("click", () => {
   elements.exitDialog.close();
   requestFullscreen();
@@ -467,6 +552,9 @@ window.addEventListener("popstate", () => {
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     resetHold();
+    if (sessionStartInProgress) {
+      sessionStartInterrupted = true;
+    }
     if (activeSession) {
       pageWasHiddenDuringSession = true;
       cancelActiveSession();
@@ -536,6 +624,11 @@ window.addEventListener("appinstalled", () => {
 updateStats();
 updateReminderButton();
 if (activeSession) {
+  if (statsNeedMigration) {
+    stats.attemptedSeconds += activeSession.durationSeconds;
+    storeJson(STORAGE_KEYS.stats, stats);
+    updateStats();
+  }
   showPanel("focus");
   elements.returnFullscreenButton.hidden = Boolean(document.fullscreenElement);
   guardBackNavigation();

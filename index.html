@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#101b18">
-    <meta name="description" content="A focused study timer that keeps track of your completed sessions.">
+    <meta name="description" content="A focused study timer with private, opt-in focus stats for friends.">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Still">
@@ -13,6 +13,9 @@
     <link rel="apple-touch-icon" href="./icons/timer-180.png">
     <link rel="stylesheet" href="./styles.css">
     <title>Still — Study Timer</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js" integrity="sha384-YieCqqg9gQufX7+5HcFvCEg/n3KUEdl8/Jb+A6J0npf1mB740VayvwKjTrtCeUoy" crossorigin="anonymous" defer></script>
+    <script src="./friends-config.js" defer></script>
+    <script src="./friends.js" defer></script>
     <script src="./app.js" defer></script>
   </head>
   <body>
@@ -22,7 +25,10 @@
           <img src="./icons/timer.svg" alt="" width="34" height="34">
           <span>still<span class="brand-dot">.</span></span>
         </a>
-        <button class="install-button" id="installButton" type="button" hidden>Install app</button>
+        <div class="topbar-actions">
+          <button class="friends-toggle" id="friendsToggleButton" type="button" aria-expanded="false" aria-controls="friendsPanel">Friends</button>
+          <button class="install-button" id="installButton" type="button" hidden>Install app</button>
+        </div>
       </header>
 
       <div class="notice" id="notice" role="status" aria-live="polite" hidden></div>
@@ -45,6 +51,84 @@
             <strong class="stat-value" id="totalSessions">0</strong>
             <span class="stat-caption">completed with care</span>
           </article>
+          <article class="stat-card">
+            <span class="stat-label">FOCUS SCORE</span>
+            <strong class="stat-value" id="focusScore">—</strong>
+            <span class="stat-caption">completed / started minutes</span>
+          </article>
+        </section>
+
+        <section class="timer-card friends-card" id="friendsPanel" aria-labelledby="friendsTitle" hidden>
+          <div class="friends-heading">
+            <p class="eyebrow">STILL. FRIENDS</p>
+            <h2 id="friendsTitle">Focus better together.</h2>
+            <p>Connect with people you trust and compare completed focus time.</p>
+          </div>
+          <p class="friends-status" id="friendsStatus" role="status" aria-live="polite">Checking Still. Friends…</p>
+
+          <form class="friends-form" id="friendsSignInForm" hidden>
+            <label class="field-label" for="friendsEmail">Sign in with email</label>
+            <input class="friends-input" id="friendsEmail" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+            <button class="primary-button" type="submit">Email me a secure sign-in link</button>
+          </form>
+
+          <form class="friends-form" id="friendsProfileForm" hidden>
+            <h3>Choose your Still. Friends profile</h3>
+            <label class="field-label" for="friendsDisplayName">Display name</label>
+            <input class="friends-input" id="friendsDisplayName" name="displayName" maxlength="40" autocomplete="nickname" required>
+            <label class="field-label" for="friendsUsername">Username <span>(3–20 letters, numbers, or underscores)</span></label>
+            <input class="friends-input" id="friendsUsername" name="username" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" autocomplete="username" required>
+            <button class="primary-button" type="submit">Create profile</button>
+          </form>
+
+          <div id="friendsAccount" hidden>
+            <div class="friends-account-row">
+              <p>Signed in as <strong id="friendsAccountName"></strong></p>
+              <button class="quiet-button" id="friendsSignOutButton" type="button">Sign out</button>
+            </div>
+            <label class="share-setting">
+              <input id="friendsShareStats" type="checkbox">
+              <span><strong>Share my stats with accepted friends</strong><small>Off by default. Turning this off hides leaderboard stats; saved friend history stays private and reappears if you enable sharing again.</small></span>
+            </label>
+
+            <form class="friends-form request-form" id="friendsRequestForm">
+              <label class="field-label" for="friendsTargetUsername">Add a friend by username</label>
+              <div class="request-row">
+                <input class="friends-input" id="friendsTargetUsername" name="username" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" autocomplete="off" required>
+                <button class="secondary-button" type="submit">Send request</button>
+              </div>
+            </form>
+
+            <div class="friends-lists">
+              <section>
+                <h3>Incoming requests</h3>
+                <ul class="friends-list" id="friendsIncomingList"></ul>
+              </section>
+              <section>
+                <h3>Sent requests</h3>
+                <ul class="friends-list" id="friendsOutgoingList"></ul>
+              </section>
+              <section>
+                <h3>Your friends</h3>
+                <ul class="friends-list" id="friendsList"></ul>
+              </section>
+              <section>
+                <h3>Blocked</h3>
+                <ul class="friends-list" id="friendsBlockedList"></ul>
+              </section>
+            </div>
+
+            <section class="leaderboard" aria-labelledby="friendsLeaderboardTitle">
+              <div class="leaderboard-heading">
+                <div>
+                  <h3 id="friendsLeaderboardTitle">Friends leaderboard</h3>
+                  <p>All-time completed focus time</p>
+                </div>
+                <button class="quiet-button" id="friendsRefreshButton" type="button">Refresh</button>
+              </div>
+              <ol class="leaderboard-list" id="friendsLeaderboard"></ol>
+            </section>
+          </div>
         </section>
 
         <section class="timer-card setup-card" id="setupPanel" aria-labelledby="setupTitle">
@@ -53,7 +137,6 @@
               <p class="eyebrow">YOUR NEXT SESSION</p>
               <h2 id="setupTitle">Choose your focus time</h2>
             </div>
-            <span class="spark" aria-hidden="true">✳</span>
           </div>
 
           <form id="timerForm">
