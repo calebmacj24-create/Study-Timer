@@ -5,6 +5,7 @@
     status: document.querySelector("#friendsStatus"),
     signInForm: document.querySelector("#friendsSignInForm"),
     email: document.querySelector("#friendsEmail"),
+    showOtpButton: document.querySelector("#friendsShowOtpButton"),
     otpForm: document.querySelector("#friendsOtpForm"),
     otp: document.querySelector("#friendsOtp"),
     profileForm: document.querySelector("#friendsProfileForm"),
@@ -77,6 +78,7 @@
 
   function showSignedOut(canSignIn = true) {
     elements.signInForm.hidden = true;
+    elements.showOtpButton.hidden = true;
     elements.otpForm.hidden = true;
     elements.profileForm.hidden = true;
     elements.account.hidden = true;
@@ -423,21 +425,28 @@
       if (error) {
         throw error;
       }
-      elements.otpForm.hidden = false;
-      elements.otp.focus();
-      setStatus("Email sent. Open its link to sign in, or enter its one-time code here to finish sign-in in this app.");
+      elements.showOtpButton.hidden = false;
+      setStatus("Email sent. Open the sign-in link in your email. If it contains a numeric code, choose “Enter a code instead.”");
     } catch (error) {
       const errorText = `${error.message || ""} ${error.code || ""}`.toLowerCase();
       if (error.status === 429 || errorText.includes("rate limit") || errorText.includes("rate_limit")) {
-        elements.otpForm.hidden = false;
-        elements.otp.focus();
-        setStatus("Sign-in email temporarily rate-limited. Wait before requesting another. If you already received the latest email, enter its code here; otherwise check your inbox and spam folder. If this keeps happening, configure custom SMTP or adjust the email limit in Supabase.", "error");
+        elements.showOtpButton.hidden = false;
+        setStatus("Too many sign-in emails were requested recently. Wait a little before trying again, and check your inbox and spam folder for the latest email.", "error");
       } else {
         setStatus(error.message || "The sign-in email could not be sent.", "error");
       }
     } finally {
       button.disabled = false;
     }
+  });
+
+  elements.showOtpButton.addEventListener("click", () => {
+    if (!pendingEmail) {
+      return;
+    }
+    elements.otpForm.hidden = false;
+    elements.otp.focus();
+    setStatus("Enter the numeric code from your latest sign-in email.");
   });
 
   elements.otpForm.addEventListener("submit", async (event) => {
