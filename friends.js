@@ -5,6 +5,8 @@
     status: document.querySelector("#friendsStatus"),
     signInForm: document.querySelector("#friendsSignInForm"),
     email: document.querySelector("#friendsEmail"),
+    otpForm: document.querySelector("#friendsOtpForm"),
+    otp: document.querySelector("#friendsOtp"),
     profileForm: document.querySelector("#friendsProfileForm"),
     displayName: document.querySelector("#friendsDisplayName"),
     username: document.querySelector("#friendsUsername"),
@@ -28,6 +30,7 @@
   let profile = null;
   let initialization = Promise.resolve();
   let refreshPending = false;
+  let pendingEmail = "";
 
   function setStatus(message, kind = "info") {
     elements.status.textContent = message;
@@ -74,9 +77,14 @@
 
   function showSignedOut(canSignIn = true) {
     elements.signInForm.hidden = true;
+    elements.otpForm.hidden = true;
     elements.profileForm.hidden = true;
     elements.account.hidden = true;
     elements.signInForm.hidden = !canSignIn;
+    if (canSignIn) {
+      pendingEmail = "";
+      elements.otp.value = "";
+    }
   }
 
   function clearDashboard() {
@@ -175,7 +183,7 @@
           if (elements.friends.querySelector(".empty-list")) {
             elements.friends.replaceChildren();
           }
-          createFriendItem(elements.friends, person, "", [
+          createFriendItem(elements.friends, person, person.share_stats ? "" : "stats private · sharing is off", [
             { label: "Remove", name: "remove" },
             { label: "Block", name: "block" },
           ]);
@@ -304,7 +312,7 @@
       if (!user) {
         profile = null;
         showSignedOut();
-        setStatus("Sign in with a private email link to create your Still. Friends profile.");
+        setStatus("Sign in to your existing account or create one with a private email link.");
         clearDashboard();
         return;
       }
@@ -319,6 +327,7 @@
       }
       profile = savedProfile;
       elements.signInForm.hidden = true;
+      elements.otpForm.hidden = true;
       elements.account.hidden = true;
       elements.profileForm.hidden = Boolean(profile);
       if (!profile) {
@@ -413,9 +422,39 @@
       if (error) {
         throw error;
       }
-      setStatus("Check your email for a secure sign-in link. It will return you to Still.");
+      pendingEmail = elements.email.value.trim();
+      elements.otpForm.hidden = false;
+      elements.otp.focus();
+      setStatus("Email sent. Open its link to sign in, or enter its one-time code here to finish sign-in in this app.");
     } catch (error) {
       setStatus(error.message || "The sign-in email could not be sent.", "error");
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  elements.otpForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!client || !pendingEmail || !elements.otpForm.reportValidity()) {
+      return;
+    }
+    const button = elements.otpForm.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const { error } = await client.auth.verifyOtp({
+        email: pendingEmail,
+        token: elements.otp.value.trim(),
+        type: "email",
+      });
+      if (error) {
+        throw error;
+      }
+      pendingEmail = "";
+      elements.otp.value = "";
+      setStatus("Signed in. Loading your Still. Friends profile…");
+      await refreshState();
+    } catch (error) {
+      setStatus(error.message || "That code could not be verified. Request a fresh sign-in email and try again.", "error");
     } finally {
       button.disabled = false;
     }
@@ -526,6 +565,18 @@
 
   elements.refreshButton.addEventListener("click", () => {
     void refreshState();
+  });
+
+  window.setInterval(() => {
+    if (!elements.panel.hidden && !document.hidden && user && profile) {
+      void loadDashboard();
+    }
+  }, 30_000);
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && !elements.panel.hidden && user && profile) {
+      void loadDashboard();
+    }
   });
 
   async function startSession(durationSeconds) {
