@@ -1,6 +1,8 @@
 # Still — Study Timer
 
-Still is an installable, offline-ready study timer. Choose a duration in minutes, start a session, and the app attempts to enter browser fullscreen. Completed session time and session counts are saved in your browser on this device.
+Still is an installable, offline-ready study timer. Choose a duration in minutes, start a session, and the app attempts to enter browser fullscreen. Completed session time, session counts, and focus score are saved in your browser on this device.
+
+The focus score is completed timer minutes divided by all minutes selected when starting a session. Starting a timer adds its selected duration to attempted minutes immediately, including sessions that are later quit; completing a session adds its full duration to completed minutes. Older saved stats are migrated by treating previously completed minutes as both completed and attempted.
 
 ## Run locally
 
@@ -15,7 +17,19 @@ Serve this folder over `localhost` or HTTPS (for example, `python -m http.server
 
 The workflow in `.github/workflows/pages.yml` deploys the site from `main`. Set the repository's Pages source to **GitHub Actions** in **Settings → Pages**. After the first successful workflow run, open `https://calebmacj24-create.github.io/Study-Timer/` on your phone and install it using the steps above.
 
-The timer and stats are stored locally in the browser and are not synced between devices. Clearing site data removes them.
+Your personal timer totals remain stored locally in the browser; clearing site data removes them. After signing in and turning on stats sharing, new timer attempts are recorded by the backend for the friends leaderboard. Sessions started while sharing is off stay on this device.
+
+## Set up Still. Friends
+
+Still. Friends uses Supabase for passwordless email sign-in, friend requests, and a private leaderboard. The timer continues to work without this optional backend.
+
+1. Create a Supabase project and open its SQL Editor.
+2. Run [`supabase/schema.sql`](supabase/schema.sql) to create the profiles, friend relationships, blocks, and server-tracked focus sessions with row-level security.
+3. In Supabase **Authentication → URL Configuration**, set the Site URL to `https://calebmacj24-create.github.io/Study-Timer/` and add that URL plus your local development URL (for example `http://localhost:8000/`) to the redirect allow list. Enable the Email provider.
+4. Put the project URL and its public publishable/anon key in `friends-config.js`. Never put a `service_role` key in this app or commit it.
+5. Deploy the site and open **Friends**. Sign in using the email link, choose a username, and send friend requests. Each person must accept; stats stay private until each person turns on **Share my stats with accepted friends**.
+
+The leaderboard is limited to accepted, unblocked friends who opted in. Friend requests can be removed, and users can be blocked or unblocked. Turning sharing off hides your leaderboard stats; server-recorded sessions remain private and reappear if you turn sharing back on. Database policies and server functions enforce these rules; the app never has direct write access to session records. Friend leaderboard history begins when a user first starts a timer while signed in and sharing; previous device-only stats are not uploaded. The browser loads the pinned Supabase client library from jsDelivr, so sign-in and friend features need an internet connection.
 
 ## Fullscreen and exit behavior
 
