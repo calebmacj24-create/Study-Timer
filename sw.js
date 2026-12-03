@@ -1,10 +1,10 @@
-const CACHE_NAME = "still-study-timer-v22";
+const CACHE_NAME = "still-study-timer-v24";
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./styles.css?v=22",
-  "./app.js",
-  "./friends.js?v=16",
+  "./styles.css?v=24",
+  "./app.js?v=24",
+  "./friends.js?v=18",
   "./friends-config.js",
   "./manifest.webmanifest",
   "./icons/timer.svg",

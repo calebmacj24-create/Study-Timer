@@ -5,15 +5,24 @@ const STORAGE_KEYS = {
 };
 const HOLD_DURATION_MS = 30_000;
 const FOCUS_NOTIFICATION_TAG = "still-focus-session";
+const WEEK_IN_MS = 7 * 24 * 60 * 60 * 1000;
 
 const elements = {
+  appShell: document.querySelector("#app"),
   notice: document.querySelector("#notice"),
   totalTime: document.querySelector("#totalTime"),
   totalSessions: document.querySelector("#totalSessions"),
   focusScore: document.querySelector("#focusScore"),
+  currentStreak: document.querySelector("#currentStreak"),
+  longestStreak: document.querySelector("#longestStreak"),
+  weeklyFocusTime: document.querySelector("#weeklyFocusTime"),
   setupPanel: document.querySelector("#setupPanel"),
   focusPanel: document.querySelector("#focusPanel"),
   completePanel: document.querySelector("#completePanel"),
+  goalDialog: document.querySelector("#goalDialog"),
+  goalForm: document.querySelector("#goalForm"),
+  goalInput: document.querySelector("#goalInput"),
+  focusGoalPrompt: document.querySelector("#focusGoalPrompt"),
   durationInput: document.querySelector("#durationInput"),
   timerForm: document.querySelector("#timerForm"),
   startButton: document.querySelector("#timerForm .start-button"),
@@ -77,16 +86,49 @@ function readStats() {
     (saved.attemptedSeconds === undefined ||
       (Number.isSafeInteger(saved.attemptedSeconds) && saved.attemptedSeconds >= saved.totalSeconds))
   ) {
+    const currentStreak = Number.isSafeInteger(saved.currentStreak) && saved.currentStreak >= 0
+      ? saved.currentStreak
+      : 0;
+    const longestStreak = Number.isSafeInteger(saved.longestStreak) && saved.longestStreak >= currentStreak
+      ? saved.longestStreak
+      : currentStreak;
+    const completedSessions = recentCompletedSessions(saved.completedSessions);
     if (saved.attemptedSeconds === undefined) {
       statsNeedMigration = true;
-      return { ...saved, attemptedSeconds: saved.totalSeconds };
     }
-    return saved;
+    return {
+      ...saved,
+      attemptedSeconds: saved.attemptedSeconds === undefined ? saved.totalSeconds : saved.attemptedSeconds,
+      currentStreak,
+      longestStreak,
+      completedSessions,
+    };
   }
   if (saved !== null) {
     showNotice("Saved focus stats were invalid, so the app started with empty stats.");
   }
-  return { totalSeconds: 0, sessions: 0, attemptedSeconds: 0 };
+  return {
+    totalSeconds: 0,
+    sessions: 0,
+    attemptedSeconds: 0,
+    currentStreak: 0,
+    longestStreak: 0,
+    completedSessions: [],
+  };
+}
+
+function recentCompletedSessions(sessions, now = Date.now()) {
+  if (!Array.isArray(sessions)) {
+    return [];
+  }
+  const cutoff = now - WEEK_IN_MS;
+  return sessions.filter((session) =>
+    session &&
+    Number.isFinite(session.completedAt) &&
+    session.completedAt >= cutoff &&
+    session.completedAt <= now &&
+    Number.isSafeInteger(session.durationSeconds) &&
+    session.durationSeconds > 0);
 }
 
 function readActiveSession() {
@@ -106,7 +148,10 @@ function readActiveSession() {
     Number.isFinite(saved.deadline) &&
     Number.isFinite(saved.startedAt)
   ) {
-    return saved;
+    return {
+      ...saved,
+      focusGoal: typeof saved.focusGoal === "string" ? saved.focusGoal : "",
+    };
   }
   if (saved !== null) {
     showNotice("The saved timer session was invalid and could not be resumed.");
@@ -162,12 +207,33 @@ function updateStats() {
   elements.focusScore.textContent = stats.attemptedSeconds === 0
     ? "—"
     : `${Math.round((stats.totalSeconds / stats.attemptedSeconds) * 100)}%`;
+  elements.currentStreak.textContent = stats.currentStreak.toLocaleString();
+  elements.longestStreak.textContent = stats.longestStreak.toLocaleString();
+  const weeklySeconds = recentCompletedSessions(stats.completedSessions)
+    .reduce((total, session) => total + session.durationSeconds, 0);
+  elements.weeklyFocusTime.textContent = `${Math.floor(weeklySeconds / 60).toLocaleString()} min`;
+}
+
+function formatGoalPrompt(goal) {
+  return goal
+    ? `Current goal: ${goal} — You've got this, stay focused!`
+    : "Stay with this moment.";
+}
+
+function resetCurrentStreak() {
+  if (stats.currentStreak === 0) {
+    return;
+  }
+  stats = { ...stats, currentStreak: 0 };
+  storeJson(STORAGE_KEYS.stats, stats);
+  updateStats();
 }
 
 function showPanel(panel) {
   elements.setupPanel.hidden = panel !== "setup";
   elements.focusPanel.hidden = panel !== "focus";
   elements.completePanel.hidden = panel !== "complete";
+  elements.appShell.classList.toggle("is-focusing", panel === "focus");
 }
 
 function formatCountdown(milliseconds) {
@@ -222,7 +288,7 @@ function requestFullscreen() {
   });
 }
 
-async function beginSession(durationMinutes) {
+async function beginSession(durationMinutes, focusGoal) {
   const now = Date.now();
   const durationMs = durationMinutes * 60_000;
   const durationSeconds = durationMinutes * 60;
@@ -269,7 +335,9 @@ async function beginSession(durationMinutes) {
       deadline: Date.now() + durationMs,
       durationSeconds,
       remoteSessionId,
+      focusGoal,
     };
+    elements.focusGoalPrompt.textContent = formatGoalPrompt(focusGoal);
     guardBackNavigation();
     saveActiveSession();
     showPanel("focus");
@@ -300,10 +368,17 @@ function completeSession() {
   }
   const completedSeconds = activeSession.durationSeconds;
   const remoteSessionId = activeSession.remoteSessionId;
+  const completedAt = Date.now();
   stats = {
     totalSeconds: stats.totalSeconds + completedSeconds,
     sessions: stats.sessions + 1,
     attemptedSeconds: stats.attemptedSeconds,
+    currentStreak: stats.currentStreak + 1,
+    longestStreak: Math.max(stats.longestStreak, stats.currentStreak + 1),
+    completedSessions: [
+      ...recentCompletedSessions(stats.completedSessions, completedAt),
+      { completedAt, durationSeconds: completedSeconds },
+    ],
   };
   storeJson(STORAGE_KEYS.stats, stats);
   activeSession = null;
@@ -332,6 +407,7 @@ function endSession() {
       showNotice("Your session ended locally, but its cancellation couldn’t sync to Still. Friends.");
     });
   }
+  resetCurrentStreak();
   activeSession = null;
   saveActiveSession();
   window.clearInterval(tickInterval);
@@ -358,6 +434,7 @@ function cancelActiveSession() {
       showNotice("Your session was cancelled locally, but its cancellation couldn’t sync to Still. Friends.");
     });
   }
+  resetCurrentStreak();
   activeSession = null;
   cancellationNoticePending = true;
   saveActiveSession();
@@ -467,8 +544,27 @@ elements.timerForm.addEventListener("submit", (event) => {
   if (!elements.timerForm.reportValidity()) {
     return;
   }
-  void beginSession(Number(elements.durationInput.value));
+  elements.goalInput.value = "";
+  elements.goalInput.setCustomValidity("");
+  elements.goalDialog.showModal();
+  elements.goalInput.focus();
 });
+
+elements.goalForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const focusGoal = elements.goalInput.value.trim();
+  if (!focusGoal) {
+    elements.goalInput.setCustomValidity("Enter a focus goal to start your session.");
+    elements.goalInput.reportValidity();
+    return;
+  }
+  elements.goalInput.setCustomValidity("");
+  elements.goalDialog.close();
+  void beginSession(Number(elements.durationInput.value), focusGoal);
+});
+
+elements.goalInput.addEventListener("input", () => elements.goalInput.setCustomValidity(""));
+document.querySelector("#cancelGoalButton").addEventListener("click", () => elements.goalDialog.close());
 
 document.querySelector("#decreaseDuration").addEventListener("click", () => {
   const current = Number(elements.durationInput.value) || 1;
@@ -491,6 +587,8 @@ elements.homeLink.addEventListener("click", (event) => {
   if (activeSession) {
     event.preventDefault();
     showExitDialog();
+  } else if (!elements.completePanel.hidden) {
+    elements.completePanel.hidden = true;
   }
 });
 elements.returnFullscreenButton.addEventListener("click", requestFullscreen);
@@ -630,6 +728,7 @@ if (activeSession) {
     storeJson(STORAGE_KEYS.stats, stats);
     updateStats();
   }
+  elements.focusGoalPrompt.textContent = formatGoalPrompt(activeSession.focusGoal);
   showPanel("focus");
   elements.returnFullscreenButton.hidden = Boolean(document.fullscreenElement);
   guardBackNavigation();

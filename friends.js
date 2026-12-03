@@ -1,8 +1,10 @@
 (() => {
   const elements = {
     toggle: document.querySelector("#friendsToggleButton"),
+    statsToggle: document.querySelector("#statsToggleButton"),
     panel: document.querySelector("#friendsPanel"),
     setupPanel: document.querySelector("#setupPanel"),
+    completePanel: document.querySelector("#completePanel"),
     stats: document.querySelector(".stats"),
     status: document.querySelector("#notice"),
     signInForm: document.querySelector("#friendsSignInForm"),
@@ -523,19 +525,35 @@
     }
   }
 
-  elements.toggle.addEventListener("click", () => {
-    const opening = elements.panel.hidden;
-    if (opening) {
+  function toggleDashboardPanel(panel) {
+    if (!elements.completePanel.hidden) {
+      elements.completePanel.hidden = true;
+      elements.setupPanel.hidden = false;
+      setupWasVisible = true;
+    }
+    const opening = panel.hidden;
+    const dashboardOpen = !elements.panel.hidden || !elements.stats.hidden;
+    if (opening && !dashboardOpen) {
       setupWasVisible = !elements.setupPanel.hidden;
     }
-    elements.panel.hidden = !opening;
-    elements.setupPanel.hidden = opening || !setupWasVisible;
-    elements.stats.hidden = opening;
-    elements.toggle.setAttribute("aria-expanded", String(opening));
     if (opening) {
+      elements.panel.hidden = panel !== elements.panel;
+      elements.stats.hidden = panel !== elements.stats;
+      elements.setupPanel.hidden = true;
+    } else {
+      elements.panel.hidden = true;
+      elements.stats.hidden = true;
+      elements.setupPanel.hidden = !setupWasVisible;
+    }
+    elements.toggle.setAttribute("aria-expanded", String(!elements.panel.hidden));
+    elements.statsToggle.setAttribute("aria-expanded", String(!elements.stats.hidden));
+    if (opening && panel === elements.panel) {
       void refreshState();
     }
-  });
+  }
+
+  elements.toggle.addEventListener("click", () => toggleDashboardPanel(elements.panel));
+  elements.statsToggle.addEventListener("click", () => toggleDashboardPanel(elements.stats));
 
   elements.authModeButton.addEventListener("click", () => {
     creatingAccount = !creatingAccount;
