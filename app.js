@@ -16,6 +16,8 @@ const elements = {
   currentStreak: document.querySelector("#currentStreak"),
   longestStreak: document.querySelector("#longestStreak"),
   weeklyFocusTime: document.querySelector("#weeklyFocusTime"),
+  productivityList: document.querySelector("#productivityList"),
+  productivityEmpty: document.querySelector("#productivityEmpty"),
   setupPanel: document.querySelector("#setupPanel"),
   focusPanel: document.querySelector("#focusPanel"),
   completePanel: document.querySelector("#completePanel"),
@@ -92,7 +94,7 @@ function readStats() {
     const longestStreak = Number.isSafeInteger(saved.longestStreak) && saved.longestStreak >= currentStreak
       ? saved.longestStreak
       : currentStreak;
-    const completedSessions = recentCompletedSessions(saved.completedSessions);
+    const completedSessions = validCompletedSessions(saved.completedSessions);
     if (saved.attemptedSeconds === undefined) {
       statsNeedMigration = true;
     }
@@ -118,17 +120,29 @@ function readStats() {
 }
 
 function recentCompletedSessions(sessions, now = Date.now()) {
+  const cutoff = now - WEEK_IN_MS;
+  return validCompletedSessions(sessions).filter((session) =>
+    session.completedAt >= cutoff && session.completedAt <= now);
+}
+
+function validCompletedSessions(sessions) {
   if (!Array.isArray(sessions)) {
     return [];
   }
-  const cutoff = now - WEEK_IN_MS;
-  return sessions.filter((session) =>
-    session &&
-    Number.isFinite(session.completedAt) &&
-    session.completedAt >= cutoff &&
-    session.completedAt <= now &&
-    Number.isSafeInteger(session.durationSeconds) &&
-    session.durationSeconds > 0);
+  const now = Date.now();
+  return sessions
+    .filter((session) =>
+      session &&
+      Number.isFinite(session.completedAt) &&
+      session.completedAt >= 0 &&
+      session.completedAt <= now &&
+      Number.isSafeInteger(session.durationSeconds) &&
+      session.durationSeconds > 0)
+    .map((session) => ({
+      completedAt: session.completedAt,
+      durationSeconds: session.durationSeconds,
+      goal: typeof session.goal === "string" ? session.goal.slice(0, 160) : "",
+    }));
 }
 
 function readActiveSession() {
@@ -212,6 +226,40 @@ function updateStats() {
   const weeklySeconds = recentCompletedSessions(stats.completedSessions)
     .reduce((total, session) => total + session.durationSeconds, 0);
   elements.weeklyFocusTime.textContent = `${Math.floor(weeklySeconds / 60).toLocaleString()} min`;
+  renderProductivityHistory();
+}
+
+function renderProductivityHistory() {
+  const sessions = validCompletedSessions(stats.completedSessions)
+    .sort((first, second) => second.completedAt - first.completedAt);
+  elements.productivityList.replaceChildren();
+  elements.productivityEmpty.hidden = sessions.length > 0;
+  for (const session of sessions) {
+    const item = document.createElement("li");
+    item.className = "productivity-item";
+
+    const goal = document.createElement("p");
+    goal.className = "productivity-goal";
+    goal.textContent = session.goal || "Goal not recorded";
+
+    const meta = document.createElement("p");
+    meta.className = "productivity-meta";
+
+    const duration = document.createElement("span");
+    duration.textContent = formatTotalTime(session.durationSeconds);
+
+    const completedAt = new Date(session.completedAt);
+    const completed = document.createElement("time");
+    completed.dateTime = completedAt.toISOString();
+    completed.textContent = completedAt.toLocaleString(undefined, {
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
+
+    meta.append(duration, completed);
+    item.append(goal, meta);
+    elements.productivityList.append(item);
+  }
 }
 
 function formatGoalPrompt(goal) {
@@ -368,6 +416,7 @@ function completeSession() {
   }
   const completedSeconds = activeSession.durationSeconds;
   const remoteSessionId = activeSession.remoteSessionId;
+  const completedGoal = activeSession.focusGoal;
   const completedAt = Date.now();
   stats = {
     totalSeconds: stats.totalSeconds + completedSeconds,
@@ -376,8 +425,8 @@ function completeSession() {
     currentStreak: stats.currentStreak + 1,
     longestStreak: Math.max(stats.longestStreak, stats.currentStreak + 1),
     completedSessions: [
-      ...recentCompletedSessions(stats.completedSessions, completedAt),
-      { completedAt, durationSeconds: completedSeconds },
+      ...validCompletedSessions(stats.completedSessions),
+      { completedAt, durationSeconds: completedSeconds, goal: completedGoal },
     ],
   };
   storeJson(STORAGE_KEYS.stats, stats);
