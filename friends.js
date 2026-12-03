@@ -3,7 +3,8 @@
     toggle: document.querySelector("#friendsToggleButton"),
     panel: document.querySelector("#friendsPanel"),
     setupPanel: document.querySelector("#setupPanel"),
-    status: document.querySelector("#friendsStatus"),
+    stats: document.querySelector(".stats"),
+    status: document.querySelector("#notice"),
     signInForm: document.querySelector("#friendsSignInForm"),
     authTitle: document.querySelector("#friendsAuthTitle"),
     authSubmit: document.querySelector("#friendsAuthSubmit"),
@@ -70,8 +71,12 @@
   elements.rememberMe.checked = rememberSession;
 
   function setStatus(message, kind = "info") {
+    if (elements.panel.hidden && kind !== "error") {
+      return;
+    }
     elements.status.textContent = message;
     elements.status.dataset.kind = kind;
+    elements.status.hidden = false;
   }
 
   function authStores() {
@@ -307,7 +312,6 @@
       }
 
       await loadLeaderboard(accepted, peopleById, friendshipsByUserId);
-      setStatus(`Signed in as @${profile.username}.`);
     } catch (error) {
       setStatus(error.message || "Friends data could not be loaded. Try refreshing.", "error");
     } finally {
@@ -526,6 +530,7 @@
     }
     elements.panel.hidden = !opening;
     elements.setupPanel.hidden = opening || !setupWasVisible;
+    elements.stats.hidden = opening;
     elements.toggle.setAttribute("aria-expanded", String(opening));
     if (opening) {
       void refreshState();

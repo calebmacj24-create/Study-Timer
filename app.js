@@ -48,6 +48,7 @@ let activeSession = readActiveSession();
 
 function showNotice(message) {
   elements.notice.textContent = message;
+  elements.notice.dataset.kind = "info";
   elements.notice.hidden = false;
   window.clearTimeout(noticeTimeout);
   noticeTimeout = window.setTimeout(() => {
