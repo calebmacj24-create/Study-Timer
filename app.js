@@ -751,12 +751,6 @@ document.querySelector("#increaseDuration").addEventListener("click", () => {
   elements.durationInput.value = String(current + 1);
 });
 
-document.querySelectorAll(".preset-button").forEach((button) => {
-  button.addEventListener("click", () => {
-    elements.durationInput.value = button.dataset.minutes;
-  });
-});
-
 document.querySelector("#showExitDialog").addEventListener("click", showExitDialog);
 elements.showPauseDialogButton.addEventListener("click", showPauseDialog);
 elements.confirmPauseButton.addEventListener("click", () => {
