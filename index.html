@@ -11,11 +11,11 @@
     <link rel="manifest" href="./manifest.webmanifest">
     <link rel="icon" href="./icons/timer.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="./icons/timer-180.png">
-    <link rel="stylesheet" href="./styles.css?v=26">
+    <link rel="stylesheet" href="./styles.css?v=27">
     <title>Still — Study Timer</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js" integrity="sha384-YieCqqg9gQufX7+5HcFvCEg/n3KUEdl8/Jb+A6J0npf1mB740VayvwKjTrtCeUoy" crossorigin="anonymous" defer></script>
     <script src="./friends-config.js" defer></script>
-    <script src="./friends.js?v=19" defer></script>
+    <script src="./friends.js?v=20" defer></script>
     <script src="./app.js?v=26" defer></script>
   </head>
   <body>
@@ -29,6 +29,7 @@
           <button class="friends-toggle" id="statsToggleButton" type="button" aria-expanded="false" aria-controls="statsPanel">Stats</button>
           <button class="friends-toggle" id="friendsToggleButton" type="button" aria-expanded="false" aria-controls="friendsPanel">Friends</button>
           <button class="friends-toggle" id="productivityToggleButton" type="button" aria-expanded="false" aria-controls="productivityPanel">Productivity</button>
+          <button class="friends-toggle help-toggle" id="helpToggleButton" type="button" aria-expanded="false" aria-controls="helpPanel" aria-label="How Still works">?</button>
           <button class="install-button" id="installButton" type="button" hidden>Install app</button>
         </div>
       </header>
@@ -81,6 +82,33 @@
           </div>
           <p class="productivity-empty" id="productivityEmpty">Complete a focus session to start your history.</p>
           <ol class="productivity-list" id="productivityList" aria-label="Completed focus goals"></ol>
+        </section>
+
+        <section class="timer-card help-card" id="helpPanel" aria-labelledby="helpTitle" hidden>
+          <div class="help-heading">
+            <p class="eyebrow">A QUICK GUIDE</p>
+            <h2 id="helpTitle">How Still works</h2>
+            <p>Pick one goal, give it your attention, and see what you accomplish.</p>
+          </div>
+          <div class="help-list">
+            <article class="help-item">
+              <h3>Your next session</h3>
+              <p>Choose how long to focus and enter a goal. The timer opens in a distraction-free view and uses fullscreen when your browser supports it.</p>
+            </article>
+            <article class="help-item">
+              <h3>Quitting or taking a pause</h3>
+              <p>Leaving before a session finishes affects your stats and streak. A Necessary pause freezes the timer with no penalty while Still stays open. If you leave while paused, return within 10 minutes to resume; after more than 10 minutes away, the session is cancelled.</p>
+            </article>
+            <article class="help-item">
+              <h3>Stats and Productivity</h3>
+              <p>Stats shows your completed time, sessions, focus score, current and longest streaks, and minutes completed in the past week. Productivity keeps a dated list of goals from sessions you finish.</p>
+            </article>
+            <article class="help-item">
+              <h3>Friends</h3>
+              <p>Sign in and connect with friends by username to compare focus time. Sharing your stats is optional and off by default in Account and privacy.</p>
+            </article>
+          </div>
+          <p class="help-footer">Made for a little more focus. Add Still to your home screen from your browser menu for the best experience.</p>
         </section>
 
         <section class="timer-card friends-card" id="friendsPanel" aria-labelledby="friendsTitle" hidden>
@@ -193,10 +221,9 @@
             <label class="field-label" for="durationInput">Duration <span>(minutes)</span></label>
             <div class="duration-control">
               <button class="step-button" type="button" id="decreaseDuration" aria-label="Decrease duration by one minute">−</button>
-              <input id="durationInput" name="duration" type="number" inputmode="numeric" min="1" step="1" value="25" required aria-describedby="durationHelp">
+              <input id="durationInput" name="duration" type="number" inputmode="numeric" min="1" step="1" value="25" required>
               <button class="step-button" type="button" id="increaseDuration" aria-label="Increase duration by one minute">+</button>
             </div>
-            <p class="field-help" id="durationHelp">Pick a length that feels right. You can make it as long as you like.</p>
 
             <div class="presets" aria-label="Quick durations">
               <button class="preset-button" type="button" data-minutes="25">25 min</button>
@@ -212,7 +239,7 @@
           <div class="reminder-setting" id="reminderSetting">
             <button class="quiet-button reminder-button" id="enableNotificationsButton" type="button">Enable background notifications</button>
           </div>
-          <p class="platform-note">Leaving the app cancels your session. Browser and device controls still can’t be blocked.</p>
+          <p class="platform-note">Leaving before completing your session will lower your stats. Don't let your friends out-focus you!</p>
         </section>
 
         <section class="timer-card focus-card" id="focusPanel" aria-labelledby="focusTitle" hidden>
@@ -243,11 +270,6 @@
           </button>
         </section>
       </main>
-
-      <footer class="footer">
-        <p>Made for a little more focus.</p>
-        <p class="install-hint">Add it to your home screen from your browser menu for the best experience.</p>
-      </footer>
 
       <dialog class="exit-dialog" id="exitDialog" aria-labelledby="exitTitle" aria-describedby="exitDescription">
         <div class="dialog-mark" aria-hidden="true">!</div>
