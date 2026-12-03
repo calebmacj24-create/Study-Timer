@@ -1080,7 +1080,20 @@ h1 {
     width: min(100% - 28px, 620px);
     min-height: 100vh;
     min-height: 100dvh;
+    justify-content: center;
     padding: max(22px, env(safe-area-inset-top)) 0 max(22px, env(safe-area-inset-bottom));
+  }
+
+  .topbar {
+    margin-top: 0;
+  }
+
+  main {
+    flex: 0 0 auto;
+  }
+
+  .footer {
+    padding-top: 8px;
   }
 }
 
