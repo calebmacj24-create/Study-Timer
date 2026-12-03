@@ -56,7 +56,7 @@ input:focus-visible {
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  padding: max(22px, env(safe-area-inset-top)) 0 max(22px, env(safe-area-inset-bottom));
+  padding: max(49px, calc(env(safe-area-inset-top) + 27px)) 0 max(49px, calc(env(safe-area-inset-bottom) + 27px));
 }
 
 .topbar {
@@ -1061,7 +1061,7 @@ h1 {
 
 @media (display-mode: standalone) {
   .app-shell {
-    padding-top: max(28px, env(safe-area-inset-top));
+    padding-top: max(55px, calc(env(safe-area-inset-top) + 27px));
   }
 }
 
