@@ -64,6 +64,7 @@ input:focus-visible {
   align-items: center;
   justify-content: space-between;
   min-height: 38px;
+  margin-top: 16px;
 }
 
 .topbar-actions {
@@ -134,7 +135,7 @@ main {
 }
 
 .intro {
-  margin: clamp(42px, 8vh, 78px) 0 26px;
+  margin: 28px 0 16px;
   text-align: center;
 }
 
@@ -159,29 +160,23 @@ h2 {
 }
 
 h1 {
-  margin: 13px 0 7px;
+  margin: 0;
   font-size: clamp(32px, 7vw, 46px);
   font-weight: 600;
   letter-spacing: -2.6px;
   line-height: 1.12;
 }
 
-.intro-copy {
-  margin: 0;
-  color: var(--muted);
-  font-size: 15px;
-}
-
 .stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 
 .stat-card {
-  min-height: 112px;
-  padding: 17px 19px;
+  min-height: 100px;
+  padding: 14px 16px;
   border: 1px solid var(--line);
   border-radius: 17px;
   background: rgba(25, 38, 34, 0.78);
@@ -628,14 +623,14 @@ h1 {
 }
 
 .setup-card {
-  padding: clamp(21px, 5vw, 31px);
+  padding: clamp(18px, 4vw, 27px);
 }
 
 .card-heading {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  margin-bottom: 26px;
+  margin-bottom: 18px;
 }
 
 .card-heading .eyebrow {
@@ -651,7 +646,7 @@ h1 {
 
 .field-label {
   display: block;
-  margin-bottom: 9px;
+  margin-bottom: 7px;
   color: #e0e9dd;
   font-size: 13px;
   font-weight: 600;
@@ -710,7 +705,7 @@ h1 {
 }
 
 .field-help {
-  margin: 9px 0 16px;
+  margin: 7px 0 12px;
   font-size: 11px;
   line-height: 1.45;
 }
@@ -719,7 +714,7 @@ h1 {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 23px;
+  margin-bottom: 16px;
 }
 
 .preset-button {
@@ -763,7 +758,7 @@ h1 {
 }
 
 .platform-note {
-  margin: 15px 0 0;
+  margin: 10px 0 0;
   color: #87988d;
   font-size: 10px;
   line-height: 1.55;
@@ -771,7 +766,7 @@ h1 {
 }
 
 .reminder-setting {
-  margin: 15px 0 0;
+  margin: 10px 0 0;
   text-align: center;
 }
 
@@ -785,13 +780,6 @@ h1 {
 .reminder-button:disabled {
   cursor: default;
   opacity: 0.72;
-}
-
-.reminder-hint {
-  margin: 7px 0 0;
-  color: #87988d;
-  font-size: 10px;
-  line-height: 1.45;
 }
 
 .focus-card {
@@ -912,7 +900,7 @@ h1 {
 }
 
 .footer {
-  padding: 26px 0 0;
+  padding: 18px 0 0;
   color: #8b9b8f;
   font-size: 11px;
   text-align: center;
@@ -1036,8 +1024,8 @@ h1 {
   }
 
   .stat-card {
-    min-height: 104px;
-    padding: 15px 11px;
+    min-height: 96px;
+    padding: 12px 10px;
   }
 
   .stat-label {
