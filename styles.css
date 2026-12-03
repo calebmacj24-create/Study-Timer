@@ -51,8 +51,8 @@ input:focus-visible {
 
 .app-shell {
   width: min(100% - 40px, 620px);
-  min-height: 100vh;
-  min-height: 100svh;
+  min-height: calc(100vh + 54px);
+  min-height: calc(100svh + 54px);
   margin: 0 auto;
   display: flex;
   flex-direction: column;
