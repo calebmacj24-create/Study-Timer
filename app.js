@@ -6,6 +6,7 @@ const STORAGE_KEYS = {
 const HOLD_DURATION_MS = 30_000;
 const FOCUS_NOTIFICATION_TAG = "still-focus-session";
 const WEEK_IN_MS = 7 * 24 * 60 * 60 * 1000;
+const PAUSE_GRACE_MS = 10 * 60 * 1000;
 
 const elements = {
   appShell: document.querySelector("#app"),
@@ -31,13 +32,19 @@ const elements = {
   friendsToggleButton: document.querySelector("#friendsToggleButton"),
   countdown: document.querySelector("#countdown"),
   exitDialog: document.querySelector("#exitDialog"),
+  pauseDialog: document.querySelector("#pauseDialog"),
   continueButton: document.querySelector("#continueButton"),
+  confirmPauseButton: document.querySelector("#confirmPauseButton"),
+  cancelPauseButton: document.querySelector("#cancelPauseButton"),
+  showExitDialogButton: document.querySelector("#showExitDialog"),
+  showPauseDialogButton: document.querySelector("#showPauseDialog"),
+  resumeFocusButton: document.querySelector("#resumeFocusButton"),
+  focusSessionStatus: document.querySelector("#focusSessionStatus"),
   holdExitButton: document.querySelector("#holdExitButton"),
   holdCountdown: document.querySelector("#holdCountdown"),
   holdLabel: document.querySelector("#holdLabel"),
   completeMessage: document.querySelector("#completeMessage"),
   installButton: document.querySelector("#installButton"),
-  returnFullscreenButton: document.querySelector("#returnFullscreenButton"),
   homeLink: document.querySelector("#homeLink"),
   reminderSetting: document.querySelector("#reminderSetting"),
   enableNotificationsButton: document.querySelector("#enableNotificationsButton"),
@@ -160,12 +167,31 @@ function readActiveSession() {
     Number.isSafeInteger(saved.durationSeconds) &&
     saved.durationSeconds > 0 &&
     Number.isFinite(saved.deadline) &&
-    Number.isFinite(saved.startedAt)
+    Number.isFinite(saved.startedAt) &&
+    (saved.paused !== true ||
+      (Number.isFinite(saved.remainingMilliseconds) && saved.remainingMilliseconds >= 0))
   ) {
-    return {
+    const pausedAwaySince = Number.isFinite(saved.pausedAwaySince) ? saved.pausedAwaySince : null;
+    if (saved.paused === true && pausedAwaySince !== null && Date.now() - pausedAwaySince > PAUSE_GRACE_MS) {
+      try {
+        localStorage.removeItem(STORAGE_KEYS.activeSession);
+      } catch (error) {
+        showNotice("The expired paused session could not be removed from browser storage.");
+      }
+      resetCurrentStreak();
+      showNotice("Your paused session was cancelled because you were away for more than 10 minutes.");
+      return null;
+    }
+    const session = {
       ...saved,
       focusGoal: typeof saved.focusGoal === "string" ? saved.focusGoal : "",
+      paused: saved.paused === true,
+      pausedAwaySince: null,
     };
+    if (session.paused && pausedAwaySince !== null) {
+      storeJson(STORAGE_KEYS.activeSession, session);
+    }
+    return session;
   }
   if (saved !== null) {
     showNotice("The saved timer session was invalid and could not be resumed.");
@@ -180,11 +206,14 @@ function readActiveSession() {
 
 function consumeCancellationNotice() {
   try {
-    if (localStorage.getItem(STORAGE_KEYS.cancelledSession) === null) {
+    const cancellationReason = localStorage.getItem(STORAGE_KEYS.cancelledSession);
+    if (cancellationReason === null) {
       return false;
     }
     localStorage.removeItem(STORAGE_KEYS.cancelledSession);
-    showNotice("Your focus session was cancelled when you left the app. It wasn’t counted in your stats.");
+    showNotice(cancellationReason === "paused-timeout"
+      ? "Your paused session was cancelled because you were away for more than 10 minutes."
+      : "Your focus session was cancelled when you left the app. It wasn’t counted in your stats.");
     return true;
   } catch (error) {
     showNotice("The previous session’s cancellation status couldn’t be read.");
@@ -284,6 +313,14 @@ function showPanel(panel) {
   elements.appShell.classList.toggle("is-focusing", panel === "focus");
 }
 
+function updateFocusSessionUI() {
+  const paused = Boolean(activeSession && activeSession.paused);
+  elements.focusSessionStatus.textContent = paused ? "PAUSED" : "IN PROGRESS";
+  elements.showExitDialogButton.hidden = paused;
+  elements.showPauseDialogButton.hidden = paused;
+  elements.resumeFocusButton.hidden = !paused;
+}
+
 function formatCountdown(milliseconds) {
   const remainingSeconds = Math.max(0, Math.ceil(milliseconds / 1000));
   const hours = Math.floor(remainingSeconds / 3600);
@@ -296,9 +333,11 @@ function refreshCountdown() {
   if (!activeSession) {
     return;
   }
-  const remaining = activeSession.deadline - Date.now();
+  const remaining = activeSession.paused
+    ? activeSession.remainingMilliseconds
+    : activeSession.deadline - Date.now();
   elements.countdown.textContent = formatCountdown(remaining);
-  if (remaining <= 0) {
+  if (!activeSession.paused && remaining <= 0) {
     completeSession();
   }
 }
@@ -317,8 +356,54 @@ function saveActiveSession() {
 
 function startTicking() {
   window.clearInterval(tickInterval);
+  tickInterval = null;
   refreshCountdown();
-  tickInterval = window.setInterval(refreshCountdown, 250);
+  if (activeSession && !activeSession.paused) {
+    tickInterval = window.setInterval(refreshCountdown, 250);
+  }
+}
+
+function pauseActiveSession() {
+  if (!activeSession || activeSession.paused) {
+    return;
+  }
+  const remainingMilliseconds = Math.max(0, activeSession.deadline - Date.now());
+  if (remainingMilliseconds === 0) {
+    completeSession();
+    return;
+  }
+  activeSession = {
+    ...activeSession,
+    paused: true,
+    remainingMilliseconds,
+    pausedAwaySince: null,
+  };
+  window.clearInterval(tickInterval);
+  tickInterval = null;
+  updateFocusSessionUI();
+  refreshCountdown();
+  saveActiveSession();
+  leaveFullscreen();
+}
+
+function resumeActiveSession() {
+  if (!activeSession || !activeSession.paused) {
+    return;
+  }
+  const {
+    remainingMilliseconds,
+    ...session
+  } = activeSession;
+  activeSession = {
+    ...session,
+    deadline: Date.now() + remainingMilliseconds,
+    paused: false,
+    pausedAwaySince: null,
+  };
+  updateFocusSessionUI();
+  saveActiveSession();
+  startTicking();
+  requestFullscreen();
 }
 
 function requestFullscreen() {
@@ -326,14 +411,9 @@ function requestFullscreen() {
     return;
   }
   if (typeof document.documentElement.requestFullscreen !== "function") {
-    elements.returnFullscreenButton.hidden = false;
-    showNotice("This browser doesn’t support page fullscreen. The timer will keep running in this window.");
     return;
   }
-  document.documentElement.requestFullscreen({ navigationUI: "hide" }).catch(() => {
-    elements.returnFullscreenButton.hidden = false;
-    showNotice("Fullscreen isn’t available here. The timer will keep running in this window.");
-  });
+  document.documentElement.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
 }
 
 async function beginSession(durationMinutes, focusGoal) {
@@ -384,8 +464,11 @@ async function beginSession(durationMinutes, focusGoal) {
       durationSeconds,
       remoteSessionId,
       focusGoal,
+      paused: false,
+      pausedAwaySince: null,
     };
     elements.focusGoalPrompt.textContent = formatGoalPrompt(focusGoal);
+    updateFocusSessionUI();
     guardBackNavigation();
     saveActiveSession();
     showPanel("focus");
@@ -433,9 +516,13 @@ function completeSession() {
   activeSession = null;
   saveActiveSession();
   window.clearInterval(tickInterval);
+  tickInterval = null;
   stopHold();
   if (elements.exitDialog.open) {
     elements.exitDialog.close();
+  }
+  if (elements.pauseDialog.open) {
+    elements.pauseDialog.close();
   }
   updateStats();
   clearFocusNotification();
@@ -460,21 +547,25 @@ function endSession() {
   activeSession = null;
   saveActiveSession();
   window.clearInterval(tickInterval);
+  tickInterval = null;
   stopHold();
   if (elements.exitDialog.open) {
     elements.exitDialog.close();
+  }
+  if (elements.pauseDialog.open) {
+    elements.pauseDialog.close();
   }
   showPanel("setup");
   clearFocusNotification();
   leaveFullscreen();
 }
 
-function cancelActiveSession() {
+function cancelActiveSession(reason = "left-app") {
   if (!activeSession) {
     return false;
   }
   try {
-    localStorage.setItem(STORAGE_KEYS.cancelledSession, String(Date.now()));
+    localStorage.setItem(STORAGE_KEYS.cancelledSession, reason === "paused-timeout" ? reason : String(Date.now()));
   } catch (error) {
     showNotice("The app couldn’t save the session cancellation.");
   }
@@ -488,12 +579,16 @@ function cancelActiveSession() {
   cancellationNoticePending = true;
   saveActiveSession();
   window.clearInterval(tickInterval);
+  tickInterval = null;
   stopHold();
   if (elements.exitDialog.open) {
     elements.exitDialog.close();
   }
+  if (elements.pauseDialog.open) {
+    elements.pauseDialog.close();
+  }
   showPanel("setup");
-  notifyOfCancelledSession();
+  notifyOfCancelledSession(reason);
   return true;
 }
 
@@ -506,20 +601,51 @@ function leaveFullscreen() {
 }
 
 function showExitDialog() {
-  if (!activeSession || elements.exitDialog.open) {
+  if (!activeSession || activeSession.paused || elements.exitDialog.open) {
     return;
   }
   elements.exitDialog.showModal();
   elements.continueButton.focus();
 }
 
-function notifyOfCancelledSession() {
+function showPauseDialog() {
+  if (!activeSession || activeSession.paused || elements.pauseDialog.open) {
+    return;
+  }
+  elements.pauseDialog.showModal();
+  elements.confirmPauseButton.focus();
+}
+
+function recordPausedAwayTime() {
+  if (activeSession && activeSession.paused && activeSession.pausedAwaySince === null) {
+    activeSession.pausedAwaySince = Date.now();
+    saveActiveSession();
+  }
+}
+
+function handlePausedReturn() {
+  if (!activeSession || !activeSession.paused || activeSession.pausedAwaySince === null) {
+    return;
+  }
+  if (Date.now() - activeSession.pausedAwaySince > PAUSE_GRACE_MS) {
+    cancelActiveSession("paused-timeout");
+    cancellationNoticePending = false;
+    consumeCancellationNotice();
+    return;
+  }
+  activeSession.pausedAwaySince = null;
+  saveActiveSession();
+}
+
+function notifyOfCancelledSession(reason) {
   if (!("Notification" in window) || Notification.permission !== "granted" || !("serviceWorker" in navigator)) {
     return;
   }
   navigator.serviceWorker.ready.then((registration) =>
     registration.showNotification("Focus session cancelled", {
-      body: "Still was closed or left before the timer finished. This session was cancelled and wasn’t counted.",
+      body: reason === "paused-timeout"
+        ? "Your paused session was cancelled after you were away for more than 10 minutes."
+        : "Still was closed or left before the timer finished. This session was cancelled and wasn’t counted.",
       icon: "./icons/timer-192.png",
       tag: FOCUS_NOTIFICATION_TAG,
     }),
@@ -632,6 +758,19 @@ document.querySelectorAll(".preset-button").forEach((button) => {
 });
 
 document.querySelector("#showExitDialog").addEventListener("click", showExitDialog);
+elements.showPauseDialogButton.addEventListener("click", showPauseDialog);
+elements.confirmPauseButton.addEventListener("click", () => {
+  if (elements.pauseDialog.open) {
+    elements.pauseDialog.close();
+  }
+  pauseActiveSession();
+});
+elements.cancelPauseButton.addEventListener("click", () => {
+  if (elements.pauseDialog.open) {
+    elements.pauseDialog.close();
+  }
+});
+elements.resumeFocusButton.addEventListener("click", resumeActiveSession);
 elements.homeLink.addEventListener("click", (event) => {
   if (activeSession) {
     event.preventDefault();
@@ -640,7 +779,6 @@ elements.homeLink.addEventListener("click", (event) => {
     elements.completePanel.hidden = true;
   }
 });
-elements.returnFullscreenButton.addEventListener("click", requestFullscreen);
 window.addEventListener("stillfriendssharingchange", (event) => {
   if (event.detail.enabled || !activeSession || !activeSession.remoteSessionId) {
     return;
@@ -684,14 +822,13 @@ elements.holdExitButton.addEventListener("blur", resetHold);
 elements.exitDialog.addEventListener("cancel", (event) => event.preventDefault());
 
 document.addEventListener("fullscreenchange", () => {
-  elements.returnFullscreenButton.hidden = Boolean(document.fullscreenElement) || !activeSession;
-  if (activeSession && !document.fullscreenElement) {
+  if (activeSession && !activeSession.paused && !document.fullscreenElement) {
     showExitDialog();
   }
 });
 
 window.addEventListener("popstate", () => {
-  if (activeSession) {
+  if (activeSession && !activeSession.paused) {
     guardBackNavigation(true);
     showExitDialog();
   }
@@ -705,13 +842,19 @@ document.addEventListener("visibilitychange", () => {
     }
     if (activeSession) {
       pageWasHiddenDuringSession = true;
-      cancelActiveSession();
+      if (activeSession.paused) {
+        recordPausedAwayTime();
+      } else {
+        cancelActiveSession();
+      }
     }
   } else {
     clearFocusNotification();
     if (pageWasHiddenDuringSession) {
       pageWasHiddenDuringSession = false;
-      if (cancellationNoticePending) {
+      if (activeSession && activeSession.paused) {
+        handlePausedReturn();
+      } else if (cancellationNoticePending) {
         cancellationNoticePending = false;
         if (!consumeCancellationNotice()) {
           showNotice("Your focus session was cancelled when you left the app. It wasn’t counted in your stats.");
@@ -723,8 +866,16 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 
+window.addEventListener("pageshow", () => {
+  handlePausedReturn();
+});
+
 window.addEventListener("pagehide", () => {
-  cancelActiveSession();
+  if (activeSession && activeSession.paused) {
+    recordPausedAwayTime();
+  } else {
+    cancelActiveSession();
+  }
 });
 
 elements.enableNotificationsButton.addEventListener("click", async () => {
@@ -779,10 +930,12 @@ if (activeSession) {
   }
   elements.focusGoalPrompt.textContent = formatGoalPrompt(activeSession.focusGoal);
   showPanel("focus");
-  elements.returnFullscreenButton.hidden = Boolean(document.fullscreenElement);
+  updateFocusSessionUI();
   guardBackNavigation();
   startTicking();
-  window.setTimeout(showExitDialog, 0);
+  if (!activeSession.paused) {
+    window.setTimeout(showExitDialog, 0);
+  }
 }
 
 if ("serviceWorker" in navigator) {
