@@ -130,6 +130,12 @@ input:focus-visible {
   line-height: 1.5;
 }
 
+.notice[data-kind="error"] {
+  border-color: rgba(239, 151, 132, 0.35);
+  color: #ffd1c7;
+  background: rgba(93, 46, 39, 0.4);
+}
+
 main {
   flex: 1;
 }
@@ -215,26 +221,12 @@ h1 {
 }
 
 .friends-heading > p:last-child,
-.friends-status,
 .friends-help,
 .friends-account-row p,
 .leaderboard-heading p {
   color: var(--muted);
   font-size: 12px;
   line-height: 1.5;
-}
-
-.friends-status {
-  margin: 18px 0 0;
-  padding: 11px 13px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.025);
-}
-
-.friends-status[data-kind="error"] {
-  border-color: rgba(239, 151, 132, 0.35);
-  color: #ffd1c7;
 }
 
 .friends-help {
