@@ -2,10 +2,12 @@
   const elements = {
     toggle: document.querySelector("#friendsToggleButton"),
     statsToggle: document.querySelector("#statsToggleButton"),
+    productivityToggle: document.querySelector("#productivityToggleButton"),
     panel: document.querySelector("#friendsPanel"),
     setupPanel: document.querySelector("#setupPanel"),
     completePanel: document.querySelector("#completePanel"),
     stats: document.querySelector(".stats"),
+    productivity: document.querySelector("#productivityPanel"),
     status: document.querySelector("#notice"),
     signInForm: document.querySelector("#friendsSignInForm"),
     authTitle: document.querySelector("#friendsAuthTitle"),
@@ -531,22 +533,26 @@
       elements.setupPanel.hidden = false;
       setupWasVisible = true;
     }
+    const panels = [elements.panel, elements.stats, elements.productivity];
     const opening = panel.hidden;
-    const dashboardOpen = !elements.panel.hidden || !elements.stats.hidden;
+    const dashboardOpen = panels.some((dashboardPanel) => !dashboardPanel.hidden);
     if (opening && !dashboardOpen) {
       setupWasVisible = !elements.setupPanel.hidden;
     }
     if (opening) {
-      elements.panel.hidden = panel !== elements.panel;
-      elements.stats.hidden = panel !== elements.stats;
+      panels.forEach((dashboardPanel) => {
+        dashboardPanel.hidden = dashboardPanel !== panel;
+      });
       elements.setupPanel.hidden = true;
     } else {
-      elements.panel.hidden = true;
-      elements.stats.hidden = true;
+      panels.forEach((dashboardPanel) => {
+        dashboardPanel.hidden = true;
+      });
       elements.setupPanel.hidden = !setupWasVisible;
     }
     elements.toggle.setAttribute("aria-expanded", String(!elements.panel.hidden));
     elements.statsToggle.setAttribute("aria-expanded", String(!elements.stats.hidden));
+    elements.productivityToggle.setAttribute("aria-expanded", String(!elements.productivity.hidden));
     if (opening && panel === elements.panel) {
       void refreshState();
     }
@@ -554,6 +560,7 @@
 
   elements.toggle.addEventListener("click", () => toggleDashboardPanel(elements.panel));
   elements.statsToggle.addEventListener("click", () => toggleDashboardPanel(elements.stats));
+  elements.productivityToggle.addEventListener("click", () => toggleDashboardPanel(elements.productivity));
 
   elements.authModeButton.addEventListener("click", () => {
     creatingAccount = !creatingAccount;
