@@ -15,7 +15,7 @@ Serve this folder over `localhost` or HTTPS (for example, `python -m http.server
 
 ## Publish with GitHub Pages
 
-The workflow in `.github/workflows/pages.yml` deploys the site from `main`. Set the repository's Pages source to **GitHub Actions** in **Settings → Pages**. After the first successful workflow run, open `https://calebmacj24-create.github.io/sill.focus/` on your phone and install it using the steps above.
+The workflow in `.github/workflows/pages.yml` deploys the site from `main`. Set the repository's Pages source to **GitHub Actions** in **Settings → Pages**. After the first successful workflow run, open `https://calebmacj24-create.github.io/still.focus/` on your phone and install it using the steps above.
 
 Your personal timer totals remain stored locally in the browser; clearing site data removes them. After signing in and turning on stats sharing, new timer attempts are recorded by the backend for the friends leaderboard. Sessions started while sharing is off stay on this device.
 
@@ -25,7 +25,7 @@ Still. Friends uses Supabase email-and-password accounts, friend requests, and a
 
 1. Create a Supabase project and open its SQL Editor.
 2. Run [`supabase/schema.sql`](supabase/schema.sql) to create the profiles, friend relationships, blocks, and server-tracked focus sessions with row-level security.
-3. In Supabase **Authentication → URL Configuration**, set the Site URL to `https://calebmacj24-create.github.io/sill.focus/` and add that URL plus your local development URL (for example `http://localhost:8000/`) to the redirect allow list. Enable the Email provider.
+3. In Supabase **Authentication → URL Configuration**, set the Site URL to `https://calebmacj24-create.github.io/still.focus/` and add that URL plus your local development URL (for example `http://localhost:8000/`) to the redirect allow list. Enable the Email provider.
 4. Put the project URL and its public publishable/anon key in `friends-config.js`. Never put a `service_role` key in this app or commit it.
 5. Deploy the site and open **Friends**. Create an account with an email and password, or sign in with an existing account. If you already used passwordless email sign-in, choose **Forgot password?** to set a password for that account. Supabase may email an address-confirmation or password-reset link, depending on your Auth settings; sign-in itself uses the in-app email-and-password form. Choose a username if you have not already created a profile. **Remember me on this device** is checked by default and stores the Supabase session in local browser storage; unchecking it keeps the session only in temporary browser-session storage.
 
