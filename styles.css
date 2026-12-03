@@ -90,7 +90,7 @@ textarea:focus-visible {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: 20px;
   min-height: 38px;
   margin-top: 16px;
 }
@@ -174,7 +174,7 @@ main {
 }
 
 .intro {
-  margin: 28px 0 16px;
+  margin: 20px 0 16px;
   text-align: center;
 }
 
@@ -1312,7 +1312,7 @@ h1 {
 @media (max-width: 340px) {
   .topbar {
     flex-wrap: wrap;
-    row-gap: 12px;
+    row-gap: 20px;
   }
 
   .topbar-actions {
