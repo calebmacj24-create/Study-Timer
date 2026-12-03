@@ -857,6 +857,34 @@ h1 {
   line-height: 1.45;
 }
 
+.presets {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 10px 0 14px;
+}
+
+.preset-button {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 13px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: #c3d0c3;
+  background: rgba(255, 255, 255, 0.025);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.preset-button:hover {
+  border-color: rgba(198, 232, 164, 0.48);
+  color: var(--accent);
+}
+
 .primary-button {
   display: flex;
   width: 100%;
