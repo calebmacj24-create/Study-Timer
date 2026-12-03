@@ -11,12 +11,12 @@
     <link rel="manifest" href="./manifest.webmanifest">
     <link rel="icon" href="./icons/timer.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="./icons/timer-180.png">
-    <link rel="stylesheet" href="./styles.css?v=22">
+    <link rel="stylesheet" href="./styles.css?v=24">
     <title>Still — Study Timer</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js" integrity="sha384-YieCqqg9gQufX7+5HcFvCEg/n3KUEdl8/Jb+A6J0npf1mB740VayvwKjTrtCeUoy" crossorigin="anonymous" defer></script>
     <script src="./friends-config.js" defer></script>
-    <script src="./friends.js?v=16" defer></script>
-    <script src="./app.js" defer></script>
+    <script src="./friends.js?v=18" defer></script>
+    <script src="./app.js?v=24" defer></script>
   </head>
   <body>
     <div class="app-shell" id="app">
@@ -26,6 +26,7 @@
           <span>still<span class="brand-dot">.</span></span>
         </a>
         <div class="topbar-actions">
+          <button class="friends-toggle" id="statsToggleButton" type="button" aria-expanded="false" aria-controls="statsPanel">Stats</button>
           <button class="friends-toggle" id="friendsToggleButton" type="button" aria-expanded="false" aria-controls="friendsPanel">Friends</button>
           <button class="install-button" id="installButton" type="button" hidden>Install app</button>
         </div>
@@ -38,7 +39,7 @@
           <h1 id="pageTitle">Focus on what matters.</h1>
         </section>
 
-        <section class="stats" aria-label="Your focus stats">
+        <section class="stats stats-panel timer-card" id="statsPanel" aria-label="Your focus stats" hidden>
           <article class="stat-card">
             <span class="stat-label">TOTAL FOCUS</span>
             <strong class="stat-value" id="totalTime">0 min</strong>
@@ -53,6 +54,21 @@
             <span class="stat-label">FOCUS SCORE</span>
             <strong class="stat-value" id="focusScore">—</strong>
             <span class="stat-caption">completed / started minutes</span>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">CURRENT STREAK</span>
+            <strong class="stat-value" id="currentStreak">0</strong>
+            <span class="stat-caption">full sessions in a row</span>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">LONGEST STREAK</span>
+            <strong class="stat-value" id="longestStreak">0</strong>
+            <span class="stat-caption">best run of full sessions</span>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">PAST 7 DAYS</span>
+            <strong class="stat-value" id="weeklyFocusTime">0 min</strong>
+            <span class="stat-caption">minutes completed</span>
           </article>
         </section>
 
@@ -194,7 +210,7 @@
             <span class="live-indicator"><span aria-hidden="true"></span> IN PROGRESS</span>
           </div>
           <div class="timer-face" aria-live="off">
-            <p class="focus-label" id="focusTitle">Stay with this moment.</p>
+            <p class="focus-label" id="focusGoalPrompt">Current goal: — You've got this, stay focused!</p>
             <time class="countdown" id="countdown">25:00</time>
             <p class="timer-caption">remaining</p>
           </div>
@@ -232,6 +248,20 @@
         </button>
         <p class="hold-help" id="holdHelp">Press and keep holding for 30 seconds to end this session. Releasing early resets the hold.</p>
         <p class="dialog-platform-note">This only controls the in-app exit. It cannot stop your browser or device from closing the app.</p>
+      </dialog>
+
+      <dialog class="goal-dialog" id="goalDialog" aria-labelledby="goalDialogTitle">
+        <p class="eyebrow">SET YOUR INTENTION</p>
+        <h2 id="goalDialogTitle">What is your current focus goal?</h2>
+        <form id="goalForm">
+          <label class="field-label" for="goalInput">Your goal</label>
+          <textarea class="goal-input" id="goalInput" name="goal" rows="3" maxlength="160" placeholder="e.g., finishing my essay" required></textarea>
+          <p class="field-help">Choose one clear outcome to work toward in this session.</p>
+          <div class="goal-dialog-actions">
+            <button class="quiet-button" id="cancelGoalButton" type="button">Cancel</button>
+            <button class="primary-button" type="submit">Start focusing</button>
+          </div>
+        </form>
       </dialog>
 
       <dialog class="friend-dialog" id="friendDialog" aria-labelledby="friendDialogTitle">
