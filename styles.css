@@ -1072,6 +1072,10 @@ h1 {
     background: var(--background);
   }
 
+  .topbar {
+    margin-top: 56px;
+  }
+
   .app-shell {
     width: min(100% - 28px, 620px);
     min-height: 100vh;
