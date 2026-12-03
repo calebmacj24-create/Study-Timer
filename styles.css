@@ -87,15 +87,20 @@ textarea:focus-visible {
 
 .topbar {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
+  gap: 12px;
   min-height: 38px;
   margin-top: 16px;
 }
 
 .topbar-actions {
   display: flex;
+  width: 100%;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 8px;
 }
 
@@ -1312,7 +1317,7 @@ h1 {
 
   .topbar-actions {
     width: 100%;
-    justify-content: space-between;
+    justify-content: center;
   }
 }
 
